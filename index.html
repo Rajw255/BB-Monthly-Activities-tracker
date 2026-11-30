@@ -272,7 +272,7 @@
     <div class="side-foot">
       <div class="who"><b id="meName"></b></div>
       <div class="row"><span class="badge" id="conn">Connecting…</span><button type="button" class="linkbtn" id="signOut">Sign out</button></div>
-      <div class="ver" style="margin:0;text-align:left">Version 5.5</div>
+      <div class="ver" style="margin:0;text-align:left">Version 5.6</div>
     </div>
   </aside>
   <div class="scrim" id="scrim"></div>
@@ -1072,7 +1072,7 @@ function drawPlan() {
   };
   /* the branch's scheduled sessions in this period, in the same format as the session details table */
   const sessRows = b => {
-    const rs = M.rows.filter(r => isSched(r) && r.branch === b).sort((x, y) => (y.date || '').localeCompare(x.date || ''));
+    const rs = M.rows.filter(r => isSched(r) && r.branch === b).sort((x, y) => (x.date || '').localeCompare(y.date || ''));   // oldest first, like the plan columns
     let t = '<table class="mini"><thead><tr><th class="l">Date</th><th class="l">Session type</th>' +
       '<th title="Intended partners attended">Intended</th><th title="To be invited">Invited</th><th title="Total attended">Attended</th><th title="Intended partners attended ÷ to be invited">Intended %</th>' +
       '<th>Attendance sheet</th><th>Picture</th><th class="l">Agenda</th></tr></thead><tbody>';
