@@ -219,11 +219,15 @@
   table.plan tr.grp td.l .tog, table.plan td.bt .tog { margin-right:2px; }
   table.plan td.bt { cursor:pointer; }
   table.plan td.bt:hover { text-decoration:underline; }
-  table.plan tr.det > td { padding:6px 10px 12px 28px; background:#f7f9f8; text-align:left; }
-  table.mini { width:100%; background:var(--panel); border:1px solid var(--line); border-radius:6px; border-collapse:separate; border-spacing:0; }
-  table.mini th { position:static; background:#f8faf9; font-size:11px; }
-  table.mini th, table.mini td { padding:5px 8px; font-size:12px; border-bottom:1px solid var(--line2); }
+  table.plan tr.det > td { padding:4px 10px 8px 30px; background:#eef2f7; text-align:left; border-bottom:1px solid #dde4ee; }
+  table.plan tr.det:hover > td { background:#eef2f7; }
+  table.mini { width:auto; max-width:100%; background:#f7f9fc; border:1px solid #d9e1ec; border-radius:6px; border-collapse:separate; border-spacing:0; }
+  #pM table.mini th, #pM table.mini td { padding:3px 10px; font-size:11.5px; line-height:1.35; white-space:nowrap; vertical-align:middle; border-bottom:1px solid #e3e9f1; }
+  #pM table.mini th { position:static; background:#e9eef5; color:var(--muted); font-size:10.5px; font-weight:500; }
+  #pM table.mini td.agenda { white-space:normal; min-width:140px; max-width:280px; }
   table.mini tr:last-child td { border-bottom:0; }
+  table.mini tbody tr:hover { background:#edf2f8; }
+  table.mini .st { font-size:10.5px; padding:0 7px; }
   .ver { margin-top:18px; font-size:11px; color:var(--muted); text-align:right; }
   .toast { position:fixed; left:50%; bottom:24px; transform:translateX(-50%); background:var(--ink); color:#fff; padding:10px 16px; border-radius:8px; font-size:13px; z-index:100; box-shadow:0 8px 24px rgba(20,38,43,.25); }
 
@@ -268,7 +272,7 @@
     <div class="side-foot">
       <div class="who"><b id="meName"></b></div>
       <div class="row"><span class="badge" id="conn">Connecting…</span><button type="button" class="linkbtn" id="signOut">Sign out</button></div>
-      <div class="ver" style="margin:0;text-align:left">Version 5.4</div>
+      <div class="ver" style="margin:0;text-align:left">Version 5.5</div>
     </div>
   </aside>
   <div class="scrim" id="scrim"></div>
@@ -1069,8 +1073,8 @@ function drawPlan() {
   /* the branch's scheduled sessions in this period, in the same format as the session details table */
   const sessRows = b => {
     const rs = M.rows.filter(r => isSched(r) && r.branch === b).sort((x, y) => (y.date || '').localeCompare(x.date || ''));
-    let t = '<table class="mini"><thead><tr><th class="l nw">Date</th><th class="l">Session type</th>' +
-      '<th>Intended partners attended</th><th>To be invited</th><th>Total attended</th><th>Intended %</th>' +
+    let t = '<table class="mini"><thead><tr><th class="l">Date</th><th class="l">Session type</th>' +
+      '<th title="Intended partners attended">Intended</th><th title="To be invited">Invited</th><th title="Total attended">Attended</th><th title="Intended partners attended ÷ to be invited">Intended %</th>' +
       '<th>Attendance sheet</th><th>Picture</th><th class="l">Agenda</th></tr></thead><tbody>';
     if (!rs.length) t += '<tr><td class="msg" colspan="9">No scheduled sessions logged for ' + esc(b) + ' in this period.</td></tr>';
     rs.forEach(r => {
