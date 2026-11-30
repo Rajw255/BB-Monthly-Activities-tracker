@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>BB activities – partner engagement</title>
+<title>BB activities</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
@@ -274,6 +274,31 @@
   .dl-foot .note.err { color:var(--bad); }
   .toast { position:fixed; left:50%; bottom:24px; transform:translateX(-50%); background:var(--ink); color:#fff; padding:10px 16px; border-radius:8px; font-size:13px; z-index:100; box-shadow:0 8px 24px rgba(27,35,44,.25); }
 
+  /* ---------- v7: levels + separate session types ---------- */
+  .crumbs { display:flex; flex-wrap:wrap; align-items:center; gap:4px; font-size:13px; color:var(--muted); margin-bottom:3px; }
+  .crumbs button { all:unset; cursor:pointer; color:var(--plan); }
+  .crumbs button:hover { text-decoration:underline; }
+  .crumbs button:focus-visible { outline:2px solid var(--focus); }
+  .crumbs .sep { color:var(--faint); padding:0 2px; }
+  .crumbs b { color:var(--ink); font-weight:500; }
+  .ktabs { display:flex; gap:4px; margin:20px 0 14px; border-bottom:1px solid var(--line); }
+  .ktab { all:unset; cursor:pointer; padding:10px 14px; font-size:14.5px; font-weight:500; color:var(--muted); border-bottom:2px solid transparent; margin-bottom:-1px; }
+  .ktab:hover { color:var(--ink); }
+  .ktab[aria-selected="true"] { color:var(--ink); font-weight:600; border-bottom-color:var(--plan); }
+  .ktab[data-v="vol"][aria-selected="true"] { border-bottom-color:var(--vol); }
+  .ktab:focus-visible { outline:2px solid var(--focus); outline-offset:-2px; }
+  .explain { font-size:13px; color:var(--muted); margin:0 0 12px; max-width:90ch; }
+  .chartbox { height:220px; }
+  table.bd th, table.bd td { padding:10px 12px; }
+  table.bd tbody tr.go { cursor:pointer; }
+  table.bd tbody tr.go:hover td { background:#f7f8f6; }
+  table.bd tbody tr.go td.l b { color:var(--plan); font-weight:600; }
+  table.bd tr.tot td { font-weight:600; background:#fafbfa; border-top:1px solid var(--line); }
+  table.bd td.l b { font-weight:500; }
+  .search { width:240px; padding:6px 10px; border:1px solid var(--line); border-radius:6px; font:inherit; font-size:13px; background:var(--panel); color:var(--ink); }
+  .drill .dhead { border-top:1px solid var(--line2); }
+  @media (max-width:900px) { .search { width:100%; } }
+
   /* ---------- Responsive ---------- */
   @media (max-width:1100px) {
     .grid2 { grid-template-columns:1fr; }
@@ -318,13 +343,11 @@
       <div class="ss" id="fPeriod"></div>
       <div class="ss" id="fCluster"></div>
       <div class="ss" id="fBranch"></div>
-      <div class="ss" id="fAct"></div>
       <div><button type="button" class="linkbtn" id="reset">Reset filters</button></div>
     </div>
     <div class="side-foot">
       <div class="who"><b id="meName"></b><span id="meRole"></span></div>
       <div class="row"><span class="dot" id="conn">Connecting</span><button type="button" class="linkbtn" id="signOut">Sign out</button></div>
-      <div class="ver" style="margin:0">Version 6</div>
     </div>
   </aside>
   <div class="scrim" id="scrim"></div>
@@ -333,7 +356,7 @@
   <main class="main">
     <div class="head">
       <div class="titles">
-        <p class="scope" id="scopeLine">All branches</p>
+        <nav class="crumbs" id="crumbs" aria-label="Level"></nav>
         <h1 class="period" id="periodTitle">Loading…</h1>
       </div>
       <div class="acts">
@@ -344,83 +367,56 @@
       </div>
     </div>
 
+    <div class="ktabs" role="tablist" aria-label="Session type">
+      <button class="ktab" role="tab" data-v="sched" aria-selected="true">Scheduled sessions</button>
+      <button class="ktab" role="tab" data-v="vol" aria-selected="false">Voluntary sessions</button>
+    </div>
+
     <div id="actState" class="msg">Loading activities…</div>
     <div id="actBody" hidden>
       <div class="msg err" id="mapWarn" hidden style="padding:8px 0"></div>
-
-      <div class="story">
-        <p class="lead" id="lead"></p>
-        <p class="sub" id="leadSub"></p>
-      </div>
-
+      <p class="explain" id="explain"></p>
       <div class="kpis" id="kpis"></div>
 
-      <div class="grid2">
-        <section class="panel" aria-labelledby="trendH">
-          <div class="ph">
-            <h2 id="trendH">Monthly activity</h2>
-            <div class="legend"><span><i style="background:var(--plan)"></i>Planned</span><span><i style="background:var(--vol)"></i>Voluntary</span></div>
-            <div class="grow"></div>
-            <div class="seg" id="trendMetric">
-              <button type="button" data-m="n" aria-pressed="true">Sessions</button>
-              <button type="button" data-m="a" aria-pressed="false">Attendees</button>
-            </div>
-          </div>
-          <div class="pb"><div class="chartbox"><canvas id="trendChart" aria-label="Sessions per month, planned and voluntary" role="img"></canvas></div></div>
-        </section>
-        <section class="panel" aria-labelledby="notesH">
-          <div class="ph"><h2 id="notesH">What stands out</h2></div>
-          <ul class="notes" id="notes"></ul>
-        </section>
-      </div>
-
-      <section class="panel block" aria-labelledby="mixH">
-        <div class="ph">
-          <h2 id="mixH">Activity mix</h2>
-          <span class="hint" id="mixHint">Select an activity to focus the page on it</span>
-        </div>
-        <div class="mix" id="mix"></div>
+      <section class="panel block" aria-labelledby="trendH">
+        <div class="ph"><h2 id="trendH">Score by month</h2><span class="hint" id="trendHint"></span></div>
+        <div class="pb"><div class="chartbox"><canvas id="trendChart" role="img" aria-label="Score by month"></canvas></div></div>
       </section>
 
-      <section class="panel block" aria-labelledby="scH">
+      <section class="panel block" aria-labelledby="bdH">
         <div class="ph" style="padding-bottom:10px">
-          <h2 id="scH">Branch scorecard</h2>
-          <span class="hint">Branches needing attention are listed first. Select a branch to see only its activity.</span>
+          <h2 id="bdH">By cluster</h2>
+          <span class="hint" id="bdHint"></span>
           <div class="grow"></div>
-          <span id="scTools"></span>
+          <div class="seg" id="bdView">
+            <button type="button" data-w="sum" aria-pressed="true">Summary</button>
+            <button type="button" data-w="act" aria-pressed="false">By activity</button>
+          </div>
         </div>
-        <div class="tablewrap scroll"><table class="sc" id="scTbl"></table></div>
+        <div id="bdSum" class="tablewrap"><table class="bd" id="bdTbl"></table></div>
+        <div id="bdAct" class="drill" hidden>
+          <div id="planCard">
+            <div class="dhead"><span class="hint">A planned session counts as held if the branch ran it from 3 days before the planned date until the next one of the same type.</span><div class="grow"></div><span id="planTools"></span><span id="planPeriod" hidden></span></div>
+            <div class="tablewrap freeze"><table class="plan" id="planTbl"></table></div>
+          </div>
+          <div id="volCard" hidden>
+            <div class="dhead"><span class="hint" id="volTitle">Session dates per activity. Green means the branch reached the expected count.</span><span id="volPeriod" hidden></span><div class="grow"></div><span id="volTools"></span></div>
+            <div class="tablewrap freeze"><table class="sum plan" id="volSum"></table></div>
+          </div>
+        </div>
       </section>
 
-      <section class="panel block drill" aria-label="Details">
-        <div class="tabs" role="tablist">
-          <button class="tab" role="tab" data-d="plan" aria-selected="true">Plan vs actual</button>
-          <button class="tab" role="tab" data-d="vol" aria-selected="false">Voluntary cadence</button>
-          <button class="tab" role="tab" data-d="log" aria-selected="false">Session log</button>
+      <section class="panel block" aria-labelledby="sesH">
+        <div class="ph" style="padding-bottom:10px">
+          <h2 id="sesH">Sessions</h2>
+          <span class="hint" id="mStats"></span>
+          <span id="mChip"></span>
+          <div class="grow"></div>
+          <input type="search" id="mSearch" class="search" placeholder="Search branch, activity, agenda" aria-label="Search sessions">
         </div>
-        <div id="planCard">
-          <div class="dhead"><span class="hint">Each planned session counts as held if the branch ran it from 3 days before the planned date until the next one of the same type.</span><div class="grow"></div><span id="planTools"></span><span id="planPeriod" hidden></span></div>
-          <div class="tablewrap freeze"><table class="plan" id="planTbl"></table></div>
-        </div>
-        <div id="volCard" hidden>
-          <div class="dhead"><span class="hint" id="volTitle">Session dates per voluntary activity. Green means the branch reached the expected count.</span><span id="volPeriod" hidden></span><div class="grow"></div><span id="volTools"></span></div>
-          <div class="tablewrap freeze"><table class="sum plan" id="volSum"></table></div>
-        </div>
-        <div id="logCard" hidden>
-          <div class="dhead">
-            <div class="seg" id="logKindF">
-              <button type="button" data-k="" aria-pressed="true">All</button>
-              <button type="button" data-k="sched" aria-pressed="false">Planned</button>
-              <button type="button" data-k="vol" aria-pressed="false">Voluntary</button>
-            </div>
-            <span class="hint" id="mStats"></span>
-            <span id="mChip"></span>
-            <div class="grow"></div>
-            <input type="search" id="mSearch" placeholder="Search branch, activity, agenda" aria-label="Search sessions">
-          </div>
-          <div class="tablewrap scroll"><table id="mTbl"></table></div>
-        </div>
+        <div class="tablewrap scroll"><table id="mTbl"></table></div>
       </section>
+      <div class="ver">Version 7</div>
     </div>
   </main>
 </div>
@@ -563,10 +559,9 @@ const byId = id => document.getElementById(id);
 const fPeriod  = new SS(byId('fPeriod'), 'Period', 'All time', () => { M.pick = null; render(); });
 const fCluster = new SS(byId('fCluster'), 'Cluster', 'All clusters', () => { M.pick = null; refreshBranch(); render(); });
 const fBranch  = new SS(byId('fBranch'), 'Branch', 'All branches', () => { M.pick = null; render(); });
-const fAct     = new SS(byId('fAct'), 'Activity', 'All activities', () => { M.pick = null; render(); });
 
 byId('reset').onclick = () => {
-  fCluster.reset(); fBranch.reset(); fAct.reset();
+  fCluster.reset(); fBranch.reset();
   fPeriod.val = defaultPeriod(); fPeriod.label();
   M.pick = null; M.q = ''; byId('mSearch').value = '';
   refreshCluster(); refreshBranch(); render();
@@ -585,9 +580,6 @@ function refreshCluster() {
 function refreshBranch() {
   const rows = fCluster.val ? mapRows().filter(r => r.cluster === fCluster.val) : mapRows();
   fBranch.setOptions([...new Set(rows.map(r => r.branch))].filter(Boolean).sort());
-}
-function refreshActs() {
-  fAct.setOptions([...new Set((ACT || []).map(r => r._act))].filter(Boolean).sort());
 }
 
 /* =====================================================================
@@ -919,7 +911,7 @@ function drawVolSummary() {
       e.stopPropagation();
       const p = { dim: td.dataset.d, val: td.dataset.n, type: td.dataset.t || null };
       M.pick = (M.pick && M.pick.dim === p.dim && M.pick.val === p.val && M.pick.type === p.type) ? null : p;
-      if (M.pick) showDrill('log'); else drawVolSummary();
+      drawVolSummary(); drawActTable();
     };
     td.onclick = go;
     td.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(e); } };
@@ -1103,19 +1095,24 @@ function drawPlan() {
 
 
 /* =====================================================================
-   OVERVIEW: story, KPIs, trend, what stands out, activity mix, scorecard
+   OVERVIEW  —  Scheduled and Voluntary kept separate; macro → cluster → branch
    ===================================================================== */
-const RULES = { ATTENTION_COMP: 60, WATCH_COMP: 80, ATTENTION_CAD: 50, WATCH_CAD: 80, QUIET_DAYS: 30 };
+const RULES = { GOOD: 80, WATCH: 60 };     // score ≥ 80 on track, ≥ 60 watch, below 60 needs attention
+let VIEW = 'sched';                         // 'sched' | 'vol'
+let BDV = 'sum';                            // breakdown: 'sum' | 'act'
 const inScope = r => (!fCluster.val || r.cluster === fCluster.val) && (!fBranch.val || r.branch === fBranch.val);
-const actOk = r => !fAct.val || r._act === fAct.val;
 const inRange = (r, R) => !!r.date && r.date >= R.start && r.date <= R.end;
 const evOk = r => uploaded(r.sheet, r.sheetUrl) && uploaded(r.pic, r.picUrl);
+const ofView = r => VIEW === 'sched' ? isSched(r) : !isSched(r);
 const plural = (n, w, ws) => fmtInt(n) + ' ' + (n === 1 ? w : (ws || w + 's'));
-const listNames = (a, max) => a.length <= max ? a.slice(0, -1).join(', ') + (a.length > 1 ? ' and ' : '') + a[a.length - 1]
-  : a.slice(0, max).join(', ') + ' and ' + (a.length - max) + ' more';
-const tone = p => p === null ? '' : p >= RULES.WATCH_COMP ? 'good' : p >= RULES.ATTENTION_COMP ? 'warn' : 'bad';
+const tone = p => p === null || p === undefined ? '' : p >= RULES.GOOD ? 'good' : p >= RULES.WATCH ? 'warn' : 'bad';
+const statusChip = p => p === null || p === undefined ? '<span class="na">—</span>'
+  : '<span class="chip ' + tone(p) + '">' + (p >= RULES.GOOD ? 'On track' : p >= RULES.WATCH ? 'Watch' : 'Needs attention') + '</span>';
+const meter = v => v === null || v === undefined ? '<span class="na">—</span>'
+  : '<span class="meter ' + tone(v) + '"><span class="tr"><i style="width:' + Math.min(100, Math.round(v)) + '%"></i></span><span>' + Math.round(v) + '%</span></span>';
+const level = () => fBranch.val ? 'branch' : fCluster.val ? 'cluster' : 'macro';
 
-/* Planned activity name for a session ("Launchpad" stays generic if it could be either Launchpad-1 or -2) */
+/* Planned activity name for a scheduled session ("Launchpad" stays generic if it could be either) */
 function planName(r) {
   const sn = normT(r.type), names = [...new Set((PLAN || []).map(p => p.activity))];
   const ex = names.find(n => normT(n) === sn);
@@ -1125,366 +1122,245 @@ function planName(r) {
 }
 const tagRows = () => (ACT || []).forEach(r => { r._act = isSched(r) ? planName(r) : volType(r); });
 
-/* Share of planned sessions held, for sessions due within the range */
+/* Compliance score: planned sessions held ÷ planned sessions due (within the range, up to today) */
 function compliance(R, branches) {
   if (!PLAN || PLAN_ERR || !branches.length) return null;
   const idx = [];
-  PLAN.forEach((p, i) => { if (p.date >= R.start && p.date <= R.end && dnum(p.date) <= TODAY && (!fAct.val || p.activity === fAct.val)) idx.push(i); });
-  if (!idx.length) return null;
+  PLAN.forEach((p, i) => { if (p.date >= R.start && p.date <= R.end && dnum(p.date) <= TODAY) idx.push(i); });
   let due = 0, done = 0;
   branches.forEach(b => { const res = MATCH.byBranch[b]; if (res) idx.forEach(i => { due++; if (res[i].st !== 'missed') done++; }); });
   return due ? { due: due, done: done, pct: done / due * 100 } : null;
 }
-/* Voluntary sessions held against the expected monthly frequency (extra sessions in one month don't cover another) */
-function cadence(R, branches, rows) {
-  const acts = VOL_T.filter(v => v.freq && (!fAct.val || v.activity === fAct.val));
-  if (!acts.length || !branches.length) return null;
+/* Months of the range that count for voluntary targets (from the first voluntary session, up to this month) */
+function volMonths(R) {
   const first = (ACT || []).filter(r => !isSched(r)).map(monthKey).filter(Boolean).sort()[0];
-  if (!first) return null;
+  if (!first) return [];
   let k = R.start.slice(0, 7) < first ? first : R.start.slice(0, 7);
-  const last = R.end.slice(0, 7) < curMonth() ? R.end.slice(0, 7) : curMonth(), months = [];
-  while (k <= last) { months.push(k); let y = +k.slice(0, 4), m = +k.slice(5, 7) + 1; if (m > 12) { m = 1; y++; } k = y + '-' + pad2(m); }
-  if (!months.length) return null;
+  const last = R.end.slice(0, 7) < curMonth() ? R.end.slice(0, 7) : curMonth(), out = [];
+  while (k <= last) { out.push(k); let y = +k.slice(0, 4), m = +k.slice(5, 7) + 1; if (m > 12) { m = 1; y++; } k = y + '-' + pad2(m); }
+  return out;
+}
+/* Cadence score: voluntary sessions held ÷ expected (frequency × months); extra sessions in one month don't cover another */
+function cadence(R, branches) {
+  const acts = VOL_T.filter(v => v.freq), months = volMonths(R);
+  if (!acts.length || !months.length || !branches.length) return null;
   const set = new Set(branches), cnt = {};
-  rows.forEach(r => {
+  (ACT || []).forEach(r => {
     if (isSched(r) || !set.has(r.branch) || !inRange(r, R)) return;
     const key = r.branch + '|' + r._act + '|' + monthKey(r); cnt[key] = (cnt[key] || 0) + 1;
   });
-  let exp = 0, got = 0; const per = {};
-  branches.forEach(b => {
-    let e = 0, g = 0;
-    acts.forEach(v => months.forEach(mk => { e += v.freq; g += Math.min(cnt[b + '|' + v.activity + '|' + mk] || 0, v.freq); }));
-    per[b] = e ? g / e * 100 : null; exp += e; got += g;
-  });
-  return exp ? { pct: got / exp * 100, per: per } : null;
+  let exp = 0, got = 0;
+  branches.forEach(b => acts.forEach(v => months.forEach(mk => { exp += v.freq; got += Math.min(cnt[b + '|' + v.activity + '|' + mk] || 0, v.freq); })));
+  return exp ? { exp: exp, got: got, pct: got / exp * 100 } : null;
 }
+const scoreOf = (R, bs) => VIEW === 'sched' ? compliance(R, bs) : cadence(R, bs);
+const heldTxt = s => !s ? '<span class="na">—</span>' : VIEW === 'sched' ? s.done + ' of ' + s.due : fmtInt(s.got) + ' of ' + fmtInt(Math.round(s.exp));
 
 function deltaText(cur, prev, mode, label) {
-  if (prev === null || prev === undefined || cur === null) return '<span class="flat">No comparison</span>';
+  if (prev === null || prev === undefined || cur === null || cur === undefined) return '<span class="flat">No comparison</span>';
   let d, txt;
   if (mode === 'pts') { d = cur - prev; txt = (d > 0 ? '+' : d < 0 ? '−' : '') + Math.abs(Math.round(d)) + ' pts'; }
-  else { if (!prev) return cur ? '<span class="flat">New vs ' + esc(label) + '</span>' : '<span class="flat">No change</span>';
+  else { if (!prev) return '<span class="flat">' + (cur ? 'None in ' + esc(label) : 'No change') + '</span>';
          d = (cur - prev) / prev * 100; txt = (d > 0 ? '+' : d < 0 ? '−' : '') + Math.abs(Math.round(d)) + '%'; }
-  const cls = Math.abs(d) < 0.5 ? 'flat' : d > 0 ? 'pos' : 'neg';
-  return '<span class="' + cls + '">' + txt + '</span> <span class="flat">vs ' + esc(label) + '</span>';
+  return '<span class="' + (Math.abs(d) < 0.5 ? 'flat' : d > 0 ? 'pos' : 'neg') + '">' + txt + '</span> <span class="flat">vs ' + esc(label) + '</span>';
 }
 
-function scopeText() {
-  if (fBranch.val) return fBranch.val + ' branch';
-  if (fCluster.val) return fCluster.val + ' cluster';
-  return ME && ME.role !== 'Admin' && ME.role !== 'Viewer' ? 'Your branches' : 'All branches';
+/* ---------- Header: breadcrumb + period ---------- */
+function goLevel(cluster, branch) {
+  fCluster.val = cluster || ''; fCluster.label(); refreshBranch();
+  fBranch.val = branch || ''; fBranch.label();
+  M.pick = null; render();
 }
-
-function drawOverview() {
-  const all = (ACT || []).filter(inScope);
-  const rowsA = all.filter(actOk);
-  const cur = rowsA.filter(r => inRange(r, PER));
-  const C = compareRange(PER);
-  const prev = C ? rowsA.filter(r => inRange(r, C)) : null;
-  const branches = scopeBranches();
-
-  byId('scopeLine').textContent = scopeText() + (fAct.val ? ', ' + fAct.val : '');
+function drawHeader() {
+  const bc = branchCluster();
+  const parts = ['<button type="button" data-l="macro">All clusters</button>'];
+  const cl = fCluster.val || (fBranch.val ? bc[fBranch.val] : '');
+  if (cl) parts.push(fBranch.val ? '<button type="button" data-l="cluster">' + esc(cl) + '</button>' : '<b>' + esc(cl) + '</b>');
+  if (fBranch.val) parts.push('<b>' + esc(fBranch.val) + '</b>');
+  if (parts.length === 1) parts[0] = '<b>All clusters</b>';
+  const el = byId('crumbs');
+  el.innerHTML = parts.join('<span class="sep">/</span>');
+  el.querySelectorAll('button').forEach(b => b.onclick = () => b.dataset.l === 'macro' ? goLevel('', '') : goLevel(cl, ''));
   byId('periodTitle').textContent = PER.label;
+}
 
-  /* ---- KPIs ---- */
+/* ---------- KPIs ---------- */
+function drawKpis(branches) {
+  const C = compareRange(PER);
+  const rows = (ACT || []).filter(r => inScope(r) && ofView(r));
+  const cur = rows.filter(r => inRange(r, PER)), prev = C ? rows.filter(r => inRange(r, C)) : null;
   const att = rs => rs.reduce((t, r) => t + (r.attendees || 0), 0);
-  const nP = cur.filter(isSched).length, nV = cur.length - nP;
-  const comp = compliance(PER, branches), compPrev = C ? compliance(C, branches) : null;
-  const cad = cadence(PER, branches, all), cadPrev = C ? cadence(C, branches, all) : null;
-  const evPct = cur.length ? cur.filter(evOk).length / cur.length * 100 : null;
-  const kpi = (l, v, d, s) => '<div class="kpi"><div class="kl">' + l + '</div><div class="kv">' + v + '</div><div class="kd">' + d + '</div>' + (s ? '<div class="ks">' + s + '</div>' : '') + '</div>';
-  const pctV = x => x === null ? '—' : Math.round(x) + '<small>%</small>';
+  const s = scoreOf(PER, branches), sp = C ? scoreOf(C, branches) : null;
+  const ev = cur.length ? cur.filter(evOk).length / cur.length * 100 : null;
+  const evp = prev && prev.length ? prev.filter(evOk).length / prev.length * 100 : null;
+  const lab = C && C.label;
+  const kpi = (l, v, d, sub, tip) => '<div class="kpi"' + (tip ? ' title="' + esc(tip) + '"' : '') + '><div class="kl">' + l + '</div><div class="kv">' + v + '</div><div class="kd">' + d + '</div>' + (sub ? '<div class="ks">' + sub + '</div>' : '') + '</div>';
+  const pctV = x => x === null || x === undefined ? '—' : Math.round(x) + '<small>%</small>';
+  const sched = VIEW === 'sched';
   byId('kpis').innerHTML =
-    kpi('Sessions held', fmtInt(cur.length), deltaText(cur.length, prev ? prev.length : null, 'rel', C && C.label), nP + ' planned, ' + nV + ' voluntary') +
-    kpi('Attendees reached', fmtInt(att(cur)), deltaText(att(cur), prev ? att(prev) : null, 'rel', C && C.label),
-        cur.length ? Math.round(att(cur) / cur.length) + ' per session on average' : '') +
-    kpi('Planned sessions held on schedule', pctV(comp && comp.pct), comp ? deltaText(comp.pct, compPrev && compPrev.pct, 'pts', C && C.label) : '<span class="flat">' + (fAct.val ? 'Not a planned activity' : 'Nothing due yet') + '</span>',
-        comp ? comp.done + ' of ' + comp.due + ' due' : '') +
-    kpi('Voluntary activity vs expected', pctV(cad && cad.pct), cad ? deltaText(cad.pct, cadPrev && cadPrev.pct, 'pts', C && C.label) : '<span class="flat">' + (fAct.val ? 'No monthly target' : 'No target set') + '</span>',
-        evPct === null ? '' : Math.round(evPct) + '% of sessions have attendance and photos');
-
-  /* ---- Story ---- */
-  const where = fBranch.val ? fBranch.val : fCluster.val ? 'The ' + fCluster.val + ' cluster' : branches.length === 1 ? branches[0] : 'Branches';
-  const what = fAct.val ? fAct.val + ' sessions' : 'sessions';
-  let lead;
-  if (!cur.length) lead = 'No ' + what + ' have been logged for ' + scopeText().toLowerCase() + ' in ' + PER.short + ' yet.';
-  else {
-    lead = where + ' held <b>' + plural(cur.length, fAct.val ? fAct.val + ' session' : 'session') + '</b> ' + (PER.key ? 'in ' + PER.short : 'so far') +
-      ', reaching <b>' + plural(att(cur), 'attendee') + '</b>.';
-    if (prev && prev.length) {
-      const d = Math.round((cur.length - prev.length) / prev.length * 100);
-      lead += d === 0 ? ' That matches ' + C.label + '.' : ' That is ' + Math.abs(d) + '% ' + (d > 0 ? 'more' : 'fewer') + ' than ' + C.label + '.';
-    }
-  }
-  byId('lead').innerHTML = lead;
-  const sub = [];
-  if (comp) sub.push(Math.round(comp.pct) + '% of planned sessions due so far were held on schedule');
-  if (cad) sub.push('voluntary activity is at ' + Math.round(cad.pct) + '% of the expected monthly cadence');
-  byId('leadSub').textContent = sub.length ? sub.join(', and ').replace(/^./, c => c.toUpperCase()) + '.' : '';
-
-  drawNotes(cur, prev, C, branches, all);
-  drawTrend(rowsA);
-  drawMix(cur, prev, C);
-  drawScore(cur, all, branches);
+    kpi(sched ? 'Compliance score' : 'Cadence score', pctV(s && s.pct), s ? deltaText(s.pct, sp && sp.pct, 'pts', lab) : '<span class="flat">' + (sched ? 'Nothing due yet' : 'No targets set') + '</span>',
+        s ? (sched ? s.done + ' of ' + s.due + ' planned sessions held' : fmtInt(s.got) + ' of ' + fmtInt(Math.round(s.exp)) + ' expected sessions held') : '',
+        sched ? 'Planned sessions held ÷ planned sessions due' : 'Voluntary sessions held ÷ expected (monthly frequency × months)') +
+    kpi('Sessions held', fmtInt(cur.length), deltaText(cur.length, prev ? prev.length : null, 'rel', lab), plural(new Set(cur.map(r => r.branch)).size, 'branch', 'branches') + ' of ' + branches.length + ' active') +
+    kpi('Attendees', fmtInt(att(cur)), deltaText(att(cur), prev ? att(prev) : null, 'rel', lab), cur.length ? Math.round(att(cur) / cur.length) + ' per session on average' : '') +
+    kpi('Evidence complete', pctV(ev), ev === null ? '<span class="flat">No sessions</span>' : deltaText(ev, evp, 'pts', lab), cur.length ? cur.filter(r => !evOk(r)).length + ' missing attendance sheet or photo' : '');
+  byId('explain').textContent = sched
+    ? 'Scheduled sessions are the planned calendar every branch must follow. The compliance score is the share of planned sessions due so far that were held.'
+    : 'Voluntary sessions (IAP, partner meets, training…) are expected at a set frequency each month. The cadence score is the share of expected sessions held.';
 }
 
-/* ---- What stands out ---- */
-function drawNotes(cur, prev, C, branches, all) {
-  const out = [];
-  /* 1. coverage */
-  const held = new Set(cur.map(r => r.branch)), none = branches.filter(b => !held.has(b));
-  if (branches.length > 1) {
-    if (!none.length) out.push(['good', 'Every branch in view held at least one session.']);
-    else out.push([none.length / branches.length > .3 ? 'bad' : 'warn',
-      plural(none.length, 'branch', 'branches') + ' of ' + branches.length + ' held no session: <span>' + esc(listNames(none, 4)) + '</span>.']);
-  } else if (branches.length === 1 && !held.size) out.push(['bad', esc(branches[0]) + ' has not held a session in this period.']);
-  /* 2. weakest group on plan compliance */
-  const groups = fCluster.val || fBranch.val ? branches.map(b => [b, [b]])
-    : Object.entries(branches.reduce((g, b) => { const c = branchCluster()[b] || '—'; (g[c] = g[c] || []).push(b); return g; }, {}));
-  const comps = groups.map(([n, bs]) => [n, compliance(PER, bs)]).filter(x => x[1]);
-  if (comps.length > 1) {
-    comps.sort((a, b) => a[1].pct - b[1].pct);
-    const lo = comps[0], hi = comps[comps.length - 1];
-    if (hi[1].pct - lo[1].pct >= 10)
-      out.push([tone(lo[1].pct) || 'warn', esc(lo[0]) + ' has the lowest planned-session compliance at ' + Math.round(lo[1].pct) + '%, against ' + Math.round(hi[1].pct) + '% for ' + esc(hi[0]) + '.']);
-  }
-  /* 2b. one branch in view: name the planned sessions it missed */
-  if (branches.length === 1 && MATCH.byBranch[branches[0]] && PLAN) {
-    const missed = MATCH.byBranch[branches[0]].filter(c => c.st === 'missed' && inRange(c.p, PER) && dnum(c.p.date) <= TODAY && (!fAct.val || c.p.activity === fAct.val))
-      .map(c => c.p.activity + ' (' + shortDate(c.p.date) + ')');
-    if (missed.length) out.push(['bad', 'Planned sessions not held yet: <span>' + esc(listNames(missed, 4)) + '</span>.']);
-  }
-  /* 3. biggest move in the activity mix */
-  if (prev && !fAct.val) {
-    const cnt = rs => rs.filter(r => !isSched(r)).reduce((m, r) => (m[r._act] = (m[r._act] || 0) + 1, m), {});
-    const a = cnt(cur), b = cnt(prev);
-    const moves = [...new Set(Object.keys(a).concat(Object.keys(b)))].map(k => [k, (a[k] || 0) - (b[k] || 0), a[k] || 0, b[k] || 0])
-      .filter(x => x[1]).sort((x, y) => Math.abs(y[1]) - Math.abs(x[1]));
-    if (moves.length) {
-      const m = moves[0];
-      out.push([m[1] > 0 ? 'good' : 'warn', 'Among voluntary activities, ' + esc(m[0]) + (m[1] > 0 ? ' grew' : ' fell') + ' the most: ' + plural(m[2], 'session') + ', against ' + m[3] + ' at ' + esc(C.label.replace(/^the same point in /, 'the same point in ')) + '.']);
-    }
-  }
-  /* 4. quiet branches (no session of any kind for a while) */
-  const lastBy = {}; all.forEach(r => { if (r.date && r.date <= isoLocal(new Date()) && (!lastBy[r.branch] || r.date > lastBy[r.branch])) lastBy[r.branch] = r.date; });
-  const quiet = branches.filter(b => lastBy[b] && TODAY - dnum(lastBy[b]) > RULES.QUIET_DAYS);
-  if (quiet.length) out.push(['warn', plural(quiet.length, 'branch', 'branches') + ' had no session in the last ' + RULES.QUIET_DAYS + ' days: <span>' + esc(listNames(quiet, 3)) + '</span>.']);
-  /* 5. evidence */
-  const missing = cur.filter(r => !evOk(r)).length;
-  if (cur.length) out.push(missing ? ['warn', plural(missing, 'session') + ' ' + (missing === 1 ? 'is' : 'are') + ' missing an attendance sheet or photo.']
-                                   : ['good', 'All sessions have an attendance sheet and photos.']);
-  byId('notes').innerHTML = out.slice(0, 5).map(x => '<li class="' + x[0] + '">' + x[1] + '</li>').join('') ||
-    '<li>Nothing to report for this selection.</li>';
-}
-
-/* ---- Monthly trend (12 months up to the end of the period) ---- */
-let trendChart = null, TREND_M = 'n';
-document.querySelectorAll('#trendMetric button').forEach(b => b.onclick = () => {
-  TREND_M = b.dataset.m;
-  document.querySelectorAll('#trendMetric button').forEach(x => x.setAttribute('aria-pressed', x === b));
-  drawTrend((ACT || []).filter(inScope).filter(actOk));
-});
-function drawTrend(rows) {
+/* ---------- Score by month (12 months up to the end of the period) ---------- */
+let trendChart = null;
+function drawTrend(branches) {
   const end = PER.key && PER.end.slice(0, 7) < curMonth() ? PER.end.slice(0, 7) : curMonth();
-  const first = rows.map(monthKey).filter(Boolean).sort()[0] || end;
-  const months = [];
-  let y = +end.slice(0, 4), m = +end.slice(5, 7);
-  for (let i = 0; i < 12; i++) { const k = y + '-' + pad2(m); months.unshift(k); if (--m < 1) { m = 12; y--; } }
-  while (months.length > 3 && months[0] < first) months.shift();
-  const val = r => TREND_M === 'a' ? (r.attendees || 0) : 1;
-  const P = months.map(() => 0), V = months.map(() => 0);
-  rows.forEach(r => { const i = months.indexOf(monthKey(r)); if (i >= 0) (isSched(r) ? P : V)[i] += val(r); });
-  const inP = months.map(k => !PER.key || (k >= PER.start.slice(0, 7) && k <= PER.end.slice(0, 7)));
-  const fade = (c, on) => on ? c : c + '55';
+  const months = []; { let y = +end.slice(0, 4), m = +end.slice(5, 7); for (let i = 0; i < 12; i++) { months.unshift(y + '-' + pad2(m)); if (--m < 1) { m = 12; y--; } } }
+  const rows = (ACT || []).filter(r => inScope(r) && ofView(r));
+  const data = months.map(k => {
+    const R = monthsSpan(+k.slice(0, 4), +k.slice(5, 7), 1), s = scoreOf(R, branches);
+    const rs = rows.filter(r => monthKey(r) === k);
+    return { k: k, s: s ? s.pct : null, n: rs.length, a: rs.reduce((t, r) => t + (r.attendees || 0), 0), det: s };
+  });
+  while (data.length > 3 && data[0].s === null && !data[0].n) data.shift();
+  const inP = data.map(d => !PER.key || (d.k >= PER.start.slice(0, 7) && d.k <= PER.end.slice(0, 7)));
+  const col = VIEW === 'sched' ? '#27466e' : '#5f8f80';
+  byId('trendH').textContent = VIEW === 'sched' ? 'Compliance score by month' : 'Cadence score by month';
+  byId('trendHint').textContent = 'Hover a month for sessions and attendees';
   if (trendChart) trendChart.destroy();
-  if (typeof Chart === 'undefined') { byId('trendChart').replaceWith(Object.assign(document.createElement('p'), { className: 'msg', textContent: 'The chart library did not load. Check the internet connection and refresh.' })); return; }
+  if (typeof Chart === 'undefined') return;
   Chart.defaults.font.family = "'IBM Plex Sans', system-ui, sans-serif";
   Chart.defaults.color = '#5f6b76';
-  const totals = {
-    id: 'totals',
+  const labels = {
+    id: 'labels',
     afterDatasetsDraw(c) {
-      const ctx = c.ctx, meta = c.getDatasetMeta(1);
+      const ctx = c.ctx, meta = c.getDatasetMeta(0);
       ctx.save(); ctx.font = "500 11px 'IBM Plex Sans', system-ui, sans-serif"; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
-      months.forEach((k, i) => { const t = P[i] + V[i], el = meta.data[i]; if (!t || !el) return;
-        ctx.fillStyle = inP[i] ? '#1b232c' : '#8c96a0'; ctx.fillText(fmtInt(t), el.x, el.y - 4); });
+      data.forEach((d, i) => { const el = meta.data[i]; if (!el || d.s === null) return; ctx.fillStyle = inP[i] ? '#1b232c' : '#8c96a0'; ctx.fillText(Math.round(d.s) + '%', el.x, el.y - 4); });
       ctx.restore();
     }
   };
   trendChart = new Chart(byId('trendChart'), {
     type: 'bar',
-    data: {
-      labels: months.map(k => MON[+k.slice(5, 7) - 1] + (k.slice(5, 7) === '01' || k === months[0] ? ' ’' + k.slice(2, 4) : '')),
-      datasets: [
-        { label: 'Planned', data: P, backgroundColor: months.map((k, i) => fade('#27466e', inP[i])), borderRadius: 2, stack: 's', maxBarThickness: 34 },
-        { label: 'Voluntary', data: V, backgroundColor: months.map((k, i) => fade('#5f8f80', inP[i])), borderRadius: 2, stack: 's', maxBarThickness: 34 }
-      ]
-    },
-    plugins: [totals],
+    data: { labels: data.map(d => MON[+d.k.slice(5, 7) - 1] + (d.k.slice(5, 7) === '01' || d === data[0] ? ' ’' + d.k.slice(2, 4) : '')),
+            datasets: [{ data: data.map(d => d.s), backgroundColor: data.map((d, i) => inP[i] ? col : col + '55'), borderRadius: 2, maxBarThickness: 36 }] },
+    plugins: [labels],
     options: {
       responsive: true, maintainAspectRatio: false, layout: { padding: { top: 18 } },
-      interaction: { mode: 'index', intersect: false },
-      scales: { x: { stacked: true, grid: { display: false } },
-                y: { stacked: true, beginAtZero: true, grace: '6%', grid: { color: '#eef0ed' }, border: { display: false }, ticks: { precision: 0, maxTicksLimit: 5 } } },
+      scales: { x: { grid: { display: false } },
+                y: { min: 0, max: 100, grid: { color: '#eef0ed' }, border: { display: false }, ticks: { stepSize: 25, callback: v => v + '%' } } },
       plugins: { legend: { display: false },
-        tooltip: { callbacks: { title: it => { const k = months[it[0].dataIndex]; return FULL_MON[+k.slice(5, 7) - 1] + ' ' + k.slice(0, 4); },
-          label: c => c.dataset.label + ': ' + fmtInt(c.parsed.y) + (TREND_M === 'a' ? ' attendees' : ' sessions') } } }
+        tooltip: { displayColors: false, callbacks: {
+          title: it => { const k = data[it[0].dataIndex].k; return FULL_MON[+k.slice(5, 7) - 1] + ' ' + k.slice(0, 4); },
+          label: c => { const d = data[c.dataIndex]; return [ (VIEW === 'sched' ? 'Compliance ' : 'Cadence ') + (d.s === null ? '—' : Math.round(d.s) + '%') +
+            (d.det ? ' (' + (VIEW === 'sched' ? d.det.done + ' of ' + d.det.due : d.det.got + ' of ' + Math.round(d.det.exp)) + ')' : ''),
+            d.n + ' sessions, ' + fmtInt(d.a) + ' attendees' ]; } } } }
     }
   });
 }
 
-/* ---- Activity mix ---- */
-function drawMix(cur, prev, C) {
-  const g = {};
-  cur.forEach(r => { const x = g[r._act] || (g[r._act] = { n: 0, a: 0, s: 0 }); x.n++; x.a += r.attendees || 0; if (isSched(r)) x.s++; });
-  const pc = {}; (prev || []).forEach(r => { pc[r._act] = (pc[r._act] || 0) + 1; });
-  const list = Object.entries(g).sort((a, b) => b[1].n - a[1].n);
-  const max = Math.max(1, ...list.map(x => x[1].n));
-  const el = byId('mix');
-  if (!list.length) { el.innerHTML = '<p class="msg">No sessions in this selection.</p>'; return; }
-  el.innerHTML = '<div class="mx-head"><span>Activity</span><span></span><span>Sessions</span><span>Attendees</span><span>Change</span></div>' +
-    list.map(([k, x]) => {
-      const planned = x.s >= x.n / 2, d = prev ? x.n - (pc[k] || 0) : null;
-      return '<button type="button" class="mx' + (fAct.val === k ? ' on' : '') + '" data-a="' + esc(k) + '" aria-pressed="' + (fAct.val === k) + '">' +
-        '<span class="nm">' + esc(k) + '<small>' + (planned ? 'Planned' : 'Voluntary') + '</small></span>' +
-        '<span class="bar"><i style="width:' + (x.n / max * 100).toFixed(1) + '%;background:var(' + (planned ? '--plan' : '--vol') + ')"></i></span>' +
-        '<span class="n">' + fmtInt(x.n) + '</span><span class="a">' + fmtInt(x.a) + '</span>' +
-        '<span class="d ' + (d > 0 ? 'pos' : d < 0 ? 'neg' : '') + '">' + (d === null ? '' : d > 0 ? '+' + d : d < 0 ? '−' + Math.abs(d) : '0') + '</span></button>';
-    }).join('');
-  byId('mixHint').textContent = fAct.val ? 'Showing ' + fAct.val + ' only. Select it again to show all activities.' : 'Select an activity to focus the page on it';
-  el.querySelectorAll('.mx').forEach(b => b.onclick = () => {
-    fAct.val = fAct.val === b.dataset.a ? '' : b.dataset.a; fAct.label(); M.pick = null; render();
-  });
-}
-
-/* ---- Branch scorecard ---- */
-const SC = { k: 'status', dir: 1, open: new Set() };
-const STATUS = [
-  { t: 'Needs attention', c: 'bad' }, { t: 'No activity', c: 'idle' }, { t: 'Watch', c: 'warn' }, { t: 'On track', c: 'good' }
-];
-function sparkSvg(vals) {
-  const W = 76, H = 22, max = Math.max(1, ...vals), n = vals.length - 1 || 1;
-  const pts = vals.map((v, i) => (i / n * (W - 4) + 2).toFixed(1) + ',' + (H - 3 - v / max * (H - 6)).toFixed(1));
-  return '<svg class="spark" width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '" aria-hidden="true">' +
-    '<polyline fill="none" stroke="#27466e" stroke-width="1.4" stroke-linejoin="round" points="' + pts.join(' ') + '"/>' +
-    '<circle cx="' + pts[pts.length - 1].split(',')[0] + '" cy="' + pts[pts.length - 1].split(',')[1] + '" r="2.2" fill="#27466e"/></svg>';
-}
-function drawScore(cur, all, branches) {
-  const bc = branchCluster(), today = isoLocal(new Date());
-  const end = PER.key && PER.end.slice(0, 7) < curMonth() ? PER.end.slice(0, 7) : curMonth();
-  const months = []; { let y = +end.slice(0, 4), m = +end.slice(5, 7); for (let i = 0; i < 6; i++) { months.unshift(y + '-' + pad2(m)); if (--m < 1) { m = 12; y--; } } }
-  const allA = all.filter(actOk);
-  const cad = cadence(PER, branches, all);
+/* ---------- Breakdown: clusters → branches → activities ---------- */
+const BD = { k: 'score', dir: 1 };
+function drawBreakdown(branches) {
+  const lv = level(), bc = branchCluster();
+  byId('bdSum').hidden = BDV !== 'sum'; byId('bdAct').hidden = BDV !== 'act';
+  byId('planCard').hidden = VIEW !== 'sched'; byId('volCard').hidden = VIEW !== 'vol';
+  if (BDV === 'act') {
+    byId('bdH').textContent = 'By activity';
+    byId('bdHint').textContent = lv === 'macro' ? 'Expand a cluster to see its branches' : '';
+    if (VIEW === 'sched') drawPlan(); else drawVolSummary();
+    return;
+  }
+  if (lv === 'branch') return drawBranchActivities(fBranch.val);
+  byId('bdH').textContent = lv === 'macro' ? 'By cluster' : 'Branches in ' + fCluster.val;
+  byId('bdHint').textContent = lv === 'macro' ? 'Select a cluster to see its branches' : 'Select a branch to see its activities';
+  const groups = lv === 'macro'
+    ? [...new Set(branches.map(b => bc[b] || '—'))].map(c => ({ name: c, bs: branches.filter(b => (bc[b] || '—') === c) }))
+    : branches.map(b => ({ name: b, bs: [b] }));
+  const rows = (ACT || []).filter(r => inScope(r) && ofView(r) && inRange(r, PER));
   const stat = bs => {
-    const set = new Set(bs), rs = cur.filter(r => set.has(r.branch));
-    const comp = compliance(PER, bs), cd = bs.length === 1 ? (cad && cad.per[bs[0]] !== undefined ? cad.per[bs[0]] : null) : (cadence(PER, bs, all) || {}).pct;
-    let last = ''; allA.forEach(r => { if (set.has(r.branch) && r.date && r.date <= today && r.date > last) last = r.date; });
-    const days = last ? TODAY - dnum(last) : null;
-    const spark = months.map(k => allA.filter(r => set.has(r.branch) && monthKey(r) === k).length);
-    const p = comp ? comp.pct : null, c = cd === undefined ? null : cd;
-    const attention = (p !== null && p < RULES.ATTENTION_COMP) || (c !== null && c < RULES.ATTENTION_CAD) || (days !== null && days > RULES.QUIET_DAYS);
-    const watch = (p !== null && p < RULES.WATCH_COMP) || (c !== null && c < RULES.WATCH_CAD);
-    /* 0 needs attention, 1 no activity, 2 watch, 3 on track */
-    const s = !rs.length ? (p !== null && p < RULES.ATTENTION_COMP ? 0 : 1) : attention ? 0 : watch ? 2 : 3;
-    return { n: rs.length, nP: rs.filter(isSched).length, a: rs.reduce((t, r) => t + (r.attendees || 0), 0), comp: comp, p: p, c: c,
-             ev: rs.length ? rs.filter(evOk).length / rs.length * 100 : null, days: days, spark: spark, s: s };
+    const set = new Set(bs), rs = rows.filter(r => set.has(r.branch)), a = rs.reduce((t, r) => t + (r.attendees || 0), 0);
+    return { s: scoreOf(PER, bs), n: rs.length, a: a, avg: rs.length ? a / rs.length : null, ev: rs.length ? rs.filter(evOk).length / rs.length * 100 : null };
   };
-  const meter = v => v === null || v === undefined ? '<span class="na">—</span>'
-    : '<span class="meter ' + tone(v) + '"><span class="tr"><i style="width:' + Math.min(100, Math.round(v)) + '%"></i></span><span>' + Math.round(v) + '%</span></span>';
-  const daysTxt = d => d === null ? '<span class="na">Never</span>' : d === 0 ? 'Today' : d === 1 ? 'Yesterday' : d + ' days ago';
-  const sortV = (x, k) => k === 'name' ? x.name.toLowerCase() : k === 'status' ? x.st.s * 1000 + (x.st.p === null ? 999 : x.st.p) :
-    k === 'days' ? (x.st.days === null ? 1e9 : x.st.days) : (x.st[k] === null || x.st[k] === undefined ? -1 : x.st[k]);
-  const sorter = (a, b) => { const x = sortV(a, SC.k), y = sortV(b, SC.k); return (typeof x === 'string' ? x.localeCompare(y) : x - y) * SC.dir || a.name.localeCompare(b.name); };
-
-  const cols = [['name', 'Branch', 'l'], ['n', 'Sessions'], ['a', 'Attendees'], ['p', 'Planned on schedule'], ['c', 'Voluntary vs expected'],
-                ['ev', 'Evidence complete'], ['days', 'Last session'], ['', '6-month trend'], ['status', 'Status', 'l']];
+  groups.forEach(g => { g.st = stat(g.bs); g.score = g.st.s ? g.st.s.pct : null; });
+  const val = (g, k) => k === 'name' ? g.name.toLowerCase() : k === 'score' ? (g.score === null ? 999 : g.score) : (g.st[k] === null ? -1 : g.st[k]);
+  groups.sort((a, b) => { const x = val(a, BD.k), y = val(b, BD.k); return (typeof x === 'string' ? x.localeCompare(y) : x - y) * BD.dir || a.name.localeCompare(b.name); });
+  const cols = [['name', lv === 'macro' ? 'Cluster' : 'Branch', 'l'], ['score', VIEW === 'sched' ? 'Compliance score' : 'Cadence score'],
+    ['', VIEW === 'sched' ? 'Held of due' : 'Held of expected'], ['n', 'Sessions'], ['a', 'Attendees'], ['avg', 'Avg per session'], ['ev', 'Evidence'], ['', 'Status', 'l']];
   let h = '<thead><tr>' + cols.map(([k, t, cl]) => {
-    const on = SC.k === k;
-    return '<th class="' + (cl || '') + (on ? ' sorted' : '') + '"' + (k ? ' data-sk="' + k + '" tabindex="0"' + (on ? ' aria-sort="' + (SC.dir > 0 ? 'ascending' : 'descending') + '"' : '') : '') + '>' +
-      t + (k ? ' <span class="arr">' + (on ? (SC.dir > 0 ? '▲' : '▼') : '') + '</span>' : '') + '</th>';
+    const on = BD.k === k;
+    return '<th class="' + (cl || '') + (on ? ' sorted' : '') + '"' + (k ? ' data-sk="' + k + '" tabindex="0"' + (on ? ' aria-sort="' + (BD.dir > 0 ? 'ascending' : 'descending') + '"' : '') : '') + '>' +
+      t + (k ? ' <span class="arr">' + (on ? (BD.dir > 0 ? '▲' : '▼') : '') + '</span>' : '') + '</th>';
   }).join('') + '</tr></thead><tbody>';
-  const row = (x, child) => {
-    const st = x.st, S = STATUS[st.s];
-    return '<tr' + (child ? ' class="child"' : '') + '><td class="l"><button type="button" class="bn" data-b="' + esc(x.name) + '">' + esc(x.name) + '</button></td>' +
-      '<td>' + fmtInt(st.n) + '<span class="sub">' + st.nP + ' planned, ' + (st.n - st.nP) + ' vol.</span></td>' +
-      '<td>' + fmtInt(st.a) + '</td><td>' + meter(st.p) + (st.comp ? '<span class="sub">' + st.comp.done + ' of ' + st.comp.due + '</span>' : '') + '</td>' +
-      '<td>' + meter(st.c) + '</td><td>' + (st.ev === null ? '<span class="na">—</span>' : Math.round(st.ev) + '%') + '</td>' +
-      '<td>' + daysTxt(st.days) + '</td><td>' + sparkSvg(st.spark) + '</td><td class="l"><span class="chip ' + S.c + '">' + S.t + '</span></td></tr>';
-  };
-  const items = branches.map(b => ({ name: b, st: stat([b]) }));
-  const tools = byId('scTools'); tools.innerHTML = '';
-  if (!items.length) { byId('scTbl').innerHTML = h + '<tr><td class="msg" colspan="9">No branches for this selection.</td></tr></tbody>'; return; }
-  const clusters = [...new Set(branches.map(b => bc[b] || '—'))];
-  if (!fCluster.val && !fBranch.val && clusters.length > 1) {
-    const groups = clusters.map(c => { const bs = branches.filter(b => (bc[b] || '—') === c); return { name: c, bs: bs, st: stat(bs) }; });
-    groups.sort(sorter).forEach(g => {
-      const open = SC.open.has(g.name), kids = items.filter(x => g.bs.includes(x.name)).sort(sorter);
-      const counts = STATUS.map((S, i) => kids.filter(x => x.st.s === i).length);
-      const st = g.st;
-      h += '<tr class="grp" data-c="' + esc(g.name) + '" tabindex="0" aria-expanded="' + open + '"><td class="l"><span class="tog">' + (open ? '▼' : '▶') + '</span>' + esc(g.name) +
-        '<span class="sub">' + plural(g.bs.length, 'branch', 'branches') + '</span></td>' +
-        '<td>' + fmtInt(st.n) + '<span class="sub">' + st.nP + ' planned, ' + (st.n - st.nP) + ' vol.</span></td><td>' + fmtInt(st.a) + '</td>' +
-        '<td>' + meter(st.p) + '</td><td>' + meter(st.c) + '</td><td>' + (st.ev === null ? '<span class="na">—</span>' : Math.round(st.ev) + '%') + '</td>' +
-        '<td>' + daysTxt(st.days) + '</td><td>' + sparkSvg(st.spark) + '</td>' +
-        '<td class="l">' + (counts[0] ? '<span class="chip bad">' + counts[0] + ' need attention</span>' : counts[1] ? '<span class="chip idle">' + counts[1] + ' inactive</span>' : '<span class="chip good">All on track</span>') + '</td></tr>';
-      if (open) kids.forEach(x => { h += row(x, true); });
-    });
-    tools.innerHTML = '<button type="button" class="linkbtn inl" data-a="open">Expand all</button><button type="button" class="linkbtn inl" data-a="close">Collapse all</button>';
-    tools.querySelectorAll('button').forEach(b => b.onclick = () => { if (b.dataset.a === 'open') clusters.forEach(c => SC.open.add(c)); else SC.open.clear(); drawScore(cur, all, branches); });
-  } else items.sort(sorter).forEach(x => { h += row(x, false); });
-  const tbl = byId('scTbl');
+  const tr = (g, cls, attrs, label) => '<tr class="' + cls + '"' + (attrs || '') + '><td class="l">' + label + '</td><td>' + meter(g.score) + '</td><td>' + heldTxt(g.st.s) + '</td>' +
+    '<td>' + fmtInt(g.st.n) + '</td><td>' + fmtInt(g.st.a) + '</td><td>' + (g.st.avg === null ? '<span class="na">—</span>' : Math.round(g.st.avg)) + '</td>' +
+    '<td>' + (g.st.ev === null ? '<span class="na">—</span>' : Math.round(g.st.ev) + '%') + '</td><td class="l">' + statusChip(g.score) + '</td></tr>';
+  if (!groups.length) h += '<tr><td class="msg" colspan="8">No branches for this selection.</td></tr>';
+  groups.forEach(g => {
+    h += tr(g, 'go', ' tabindex="0" data-n="' + esc(g.name) + '"', '<b>' + esc(g.name) + '</b>' + (lv === 'macro' ? '<span class="sub">' + plural(g.bs.length, 'branch', 'branches') + '</span>' : ''));
+  });
+  if (groups.length > 1) { const t = { st: stat(branches) }; t.score = t.st.s ? t.st.s.pct : null; h += tr(t, 'tot', '', lv === 'macro' ? 'All clusters' : 'All branches'); }
+  const tbl = byId('bdTbl');
   tbl.innerHTML = h + '</tbody>';
   tbl.querySelectorAll('th[data-sk]').forEach(th => {
-    const go = () => { const k = th.dataset.sk; if (SC.k === k) SC.dir *= -1; else { SC.k = k; SC.dir = k === 'name' || k === 'status' || k === 'days' ? 1 : -1; } drawScore(cur, all, branches); };
+    const go = () => { const k = th.dataset.sk; if (BD.k === k) BD.dir *= -1; else { BD.k = k; BD.dir = k === 'name' || k === 'score' ? 1 : -1; } drawBreakdown(branches); };
     th.onclick = go; th.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } };
   });
-  tbl.querySelectorAll('tr.grp').forEach(tr => {
-    const go = () => { const c = tr.dataset.c; SC.open.has(c) ? SC.open.delete(c) : SC.open.add(c); drawScore(cur, all, branches); };
-    tr.onclick = go; tr.onkeydown = e => { if ((e.key === 'Enter' || e.key === ' ') && e.target === tr) { e.preventDefault(); go(); } };
-  });
-  tbl.querySelectorAll('button.bn').forEach(b => b.onclick = e => {
-    e.stopPropagation();
-    const name = b.dataset.b, c = bc[name];
-    if (c && fCluster.opts.includes(c)) { fCluster.val = c; fCluster.label(); refreshBranch(); }
-    fBranch.val = name; fBranch.label(); M.pick = null; render();
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+  tbl.querySelectorAll('tr.go').forEach(r => {
+    const go = () => lv === 'macro' ? goLevel(r.dataset.n, '') : goLevel(fCluster.val, r.dataset.n);
+    r.onclick = go; r.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } };
   });
 }
 
-/* =====================================================================
-   DRILL-DOWN TABS + SESSION LOG
-   ===================================================================== */
-let DRILL = 'plan';
-function showDrill(d) {
-  DRILL = d;
-  document.querySelectorAll('.drill .tab').forEach(t => t.setAttribute('aria-selected', t.dataset.d === d));
-  byId('planCard').hidden = d !== 'plan'; byId('volCard').hidden = d !== 'vol'; byId('logCard').hidden = d !== 'log';
-  if (d === 'plan') drawPlan(); else if (d === 'vol') drawVolSummary(); else drawActTable();
+/* Branch level: one row per activity */
+function drawBranchActivities(b) {
+  const tbl = byId('bdTbl'), rows = (ACT || []).filter(r => r.branch === b && ofView(r) && inRange(r, PER));
+  byId('bdH').textContent = 'Activities at ' + b;
+  const evCell = list => !list.length ? '<span class="na">—</span>' : list.every(evOk) ? '<span class="st ok">Complete</span>' : '<span class="st no">' + list.filter(r => !evOk(r)).length + ' missing</span>';
+  let h;
+  if (VIEW === 'sched') {
+    byId('bdHint').textContent = 'Planned sessions due in ' + PER.short + ', and whether the branch held them';
+    const res = (MATCH.byBranch[b] || []).filter(c => inRange(c.p, PER) && dnum(c.p.date) <= TODAY);
+    const upcoming = (PLAN || []).filter(p => inRange(p, PER) && dnum(p.date) > TODAY);
+    h = '<thead><tr><th class="l">Planned session</th><th class="l">Planned date</th><th class="l">Status</th><th class="l">Held on</th><th>Attendees</th><th>Evidence</th></tr></thead><tbody>';
+    if (!res.length && !upcoming.length) h += '<tr><td class="msg" colspan="6">No planned sessions in this period.</td></tr>';
+    res.forEach(c => {
+      const s = c.sess;
+      h += '<tr><td class="l"><b>' + esc(c.p.activity) + '</b></td><td class="l">' + shortDate(c.p.date) + '</td>' +
+        '<td class="l">' + (s ? '<span class="chip good">Held</span>' : '<span class="chip bad">Missed</span>') + '</td>' +
+        '<td class="l">' + (s ? fmtDate(s) : '<span class="na">—</span>') + '</td><td>' + (s && s.attendees ? fmtInt(s.attendees) : '<span class="na">—</span>') + '</td>' +
+        '<td>' + (s ? evCell([s]) : '<span class="na">—</span>') + '</td></tr>';
+    });
+    upcoming.forEach(p => { h += '<tr><td class="l">' + esc(p.activity) + '</td><td class="l">' + shortDate(p.date) + '</td><td class="l"><span class="chip idle">Upcoming</span></td><td></td><td></td><td></td></tr>'; });
+  } else {
+    byId('bdHint').textContent = 'Voluntary sessions held against the expected monthly frequency';
+    const months = volMonths(PER), nm = months.length;
+    h = '<thead><tr><th class="l">Activity</th><th>Expected per month</th><th>Expected in period</th><th>Held (counted)</th><th>Score</th><th>Sessions</th><th>Attendees</th><th>Evidence</th><th class="l">Status</th></tr></thead><tbody>';
+    const names = VOL_T.map(v => v.activity).concat([...new Set(rows.map(r => r._act))].filter(a => !VOL_T.some(v => v.activity === a)));
+    names.forEach(a => {
+      const v = VOL_T.find(x => x.activity === a), rs = rows.filter(r => r._act === a);
+      let exp = null, got = null;
+      if (v && v.freq && nm) {
+        exp = v.freq * nm; got = 0;
+        months.forEach(mk => { got += Math.min(rs.filter(r => monthKey(r) === mk).length, v.freq); });
+      }
+      const p = exp ? got / exp * 100 : null;
+      h += '<tr><td class="l"><b>' + esc(a) + '</b></td><td>' + (v && v.freq ? v.freq : '<span class="na">—</span>') + '</td><td>' + (exp === null ? '<span class="na">—</span>' : fmtInt(Math.round(exp))) + '</td>' +
+        '<td>' + (got === null ? '<span class="na">—</span>' : got) + '</td><td>' + meter(p) + '</td><td>' + rs.length + '</td><td>' + fmtInt(rs.reduce((t, r) => t + (r.attendees || 0), 0)) + '</td>' +
+        '<td>' + evCell(rs) + '</td><td class="l">' + (p === null ? '<span class="na">No target</span>' : statusChip(p)) + '</td></tr>';
+    });
+    if (!names.length) h += '<tr><td class="msg" colspan="9">No voluntary activities set up in the Activity sheet.</td></tr>';
+  }
+  tbl.innerHTML = h + '</tbody>';
 }
-document.querySelectorAll('.drill .tab').forEach(t => t.onclick = () => { if (t.dataset.d !== 'log') M.pick = null; showDrill(t.dataset.d); });
-document.querySelector('.drill .tabs').onkeydown = e => {
-  if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
-  const ts = [...document.querySelectorAll('.drill .tab')], i = ts.findIndex(t => t.dataset.d === DRILL);
-  const n = ts[(i + (e.key === 'ArrowRight' ? 1 : ts.length - 1)) % ts.length]; n.click(); n.focus();
-};
-document.querySelectorAll('#logKindF button').forEach(b => b.onclick = () => {
-  M.kind = b.dataset.k;
-  document.querySelectorAll('#logKindF button').forEach(x => x.setAttribute('aria-pressed', x === b));
-  drawActTable();
-});
+
+/* ---------- Sessions (current level, period and type) ---------- */
 const mSearch = byId('mSearch');
 mSearch.oninput = () => { M.q = mSearch.value.toLowerCase(); drawActTable(); };
-
+const pickMatch = r => !M.pick || ((r[M.pick.dim] || '—') === M.pick.val &&
+  (!M.pick.type || (isSched(r) ? typeOf(r) : (VOL_COL.get(r) || volType(r))) === M.pick.type));
 const ACT_COLS = [
-  { k: 'date', t: 'Date', l: true, nw: true },
-  { k: 'branch', t: 'Branch', l: true },
-  { k: 'cluster', t: 'Cluster', l: true },
-  { k: '_act', t: 'Activity', l: true },
-  { k: 'kind', t: 'Type', l: true },
-  { k: 'attendees', t: 'Attendees' },
-  { k: 'sheet', t: 'Attendance sheet' },
-  { k: 'pic', t: 'Photos' },
-  { k: 'agenda', t: 'Agenda', l: true },
-  { k: 'by', t: 'Logged by', l: true }
+  { k: 'date', t: 'Date', l: true, nw: true }, { k: 'branch', t: 'Branch', l: true }, { k: 'cluster', t: 'Cluster', l: true },
+  { k: '_act', t: 'Activity', l: true }, { k: 'attendees', t: 'Attendees' }, { k: 'sheet', t: 'Attendance sheet' },
+  { k: 'pic', t: 'Photos' }, { k: 'agenda', t: 'Agenda', l: true }, { k: 'by', t: 'Logged by', l: true }
 ];
 function actSortVal(r, k) {
   if (k === 'sheet') return uploaded(r.sheet, r.sheetUrl) ? 1 : 0;
@@ -1499,33 +1375,28 @@ function statusCell(text, url) {
   if (url && isUrl(url)) return '<td><a class="st ok" href="' + esc(url) + '" target="_blank" rel="noopener">View</a></td>';
   return '<td><span class="st ok" title="' + esc(text) + '">Yes</span></td>';
 }
-/* Filter set by clicking a cell in the voluntary matrix */
-const pickMatch = r => !M.pick || ((r[M.pick.dim] || '—') === M.pick.val &&
-  (!M.pick.type || (isSched(r) ? typeOf(r) : (VOL_COL.get(r) || volType(r))) === M.pick.type));
 function drawActTable() {
   const q = M.q;
-  const rows = M.rows.filter(actOk)
-    .filter(r => !M.kind || r.kind === M.kind || (M.kind === 'sched' && isSched(r)))
-    .filter(pickMatch)
+  const rows = M.rows.filter(ofView).filter(pickMatch)
     .filter(r => !q || [r.branch, r.cluster, r._act, r.type, r.agenda, r.dateText, r.by].join(' ').toLowerCase().includes(q))
     .sort((a, b) => {
       const cmp = k => { const x = actSortVal(a, k), y = actSortVal(b, k); return typeof x === 'string' ? x.localeCompare(y) : x - y; };
       return cmp(M.sortK) * M.sortDir || (M.sortK !== 'date' ? -cmp('date') : 0) || (M.sortK !== 'branch' ? cmp('branch') : 0);
     });
-  byId('mStats').textContent = plural(rows.length, 'session');
+  byId('sesH').textContent = VIEW === 'sched' ? 'Scheduled sessions held' : 'Voluntary sessions held';
+  byId('mStats').textContent = plural(rows.length, 'session') + ', ' + PER.short;
   const chip = byId('mChip');
   chip.innerHTML = M.pick ? '<button type="button" class="fchip" title="Clear this filter">' + esc(M.pick.val + (M.pick.type ? ', ' + M.pick.type : '')) + ' ✕</button>' : '';
-  if (M.pick) chip.querySelector('button').onclick = () => { M.pick = null; drawActTable(); };
+  if (M.pick) chip.querySelector('button').onclick = () => { M.pick = null; drawActTable(); if (BDV === 'act' && VIEW === 'vol') drawVolSummary(); };
   let h = '<thead><tr>' + ACT_COLS.map(c => {
     const s = M.sortK === c.k;
     return '<th data-k="' + c.k + '" tabindex="0" class="' + (c.l ? 'l ' : '') + (c.nw ? 'nw ' : '') + (s ? 'sorted' : '') + '"' +
       (s ? ' aria-sort="' + (M.sortDir > 0 ? 'ascending' : 'descending') + '"' : '') + '>' + c.t + ' <span class="arr">' + (s ? (M.sortDir > 0 ? '▲' : '▼') : '') + '</span></th>';
   }).join('') + '</tr></thead><tbody>';
-  if (!rows.length) h += '<tr><td class="msg" colspan="' + ACT_COLS.length + '">No sessions match this selection.</td></tr>';
+  if (!rows.length) h += '<tr><td class="msg" colspan="' + ACT_COLS.length + '">No sessions logged for this selection.</td></tr>';
   rows.forEach(r => {
     h += '<tr><td class="l nw">' + fmtDate(r) + '</td><td class="l">' + esc(r.branch || '—') + '</td><td class="l">' + esc(r.cluster || '—') + '</td>' +
-      '<td class="l">' + esc(r._act || typeOf(r)) + '</td><td class="l"><span class="kind' + (isSched(r) ? '' : ' vol') + '">' + (isSched(r) ? 'Planned' : 'Voluntary') + '</span></td>' +
-      (r.attendees ? '<td>' + fmtInt(r.attendees) + '</td>' : '<td class="na">—</td>') +
+      '<td class="l">' + esc(r._act || typeOf(r)) + '</td>' + (r.attendees ? '<td>' + fmtInt(r.attendees) + '</td>' : '<td class="na">—</td>') +
       statusCell(r.sheet, r.sheetUrl) + statusCell(r.pic, r.picUrl) +
       '<td class="agenda" title="' + esc(r.agenda) + '">' + esc(r.agenda || '—') + '</td><td class="l">' + esc(r.by ? r.by.split('@')[0] : '—') + '</td></tr>';
   });
@@ -1536,6 +1407,22 @@ function drawActTable() {
     th.onclick = go; th.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } };
   });
 }
+
+/* ---------- Tabs and view switches ---------- */
+document.querySelectorAll('.ktab').forEach(t => t.onclick = () => {
+  VIEW = t.dataset.v; M.pick = null;
+  document.querySelectorAll('.ktab').forEach(x => x.setAttribute('aria-selected', x === t));
+  render();
+});
+document.querySelector('.ktabs').onkeydown = e => {
+  if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+  const n = [...document.querySelectorAll('.ktab')].find(x => x.getAttribute('aria-selected') !== 'true'); n.click(); n.focus();
+};
+document.querySelectorAll('#bdView button').forEach(b => b.onclick = () => {
+  BDV = b.dataset.w; M.pick = null;
+  document.querySelectorAll('#bdView button').forEach(x => x.setAttribute('aria-pressed', x === b));
+  drawBreakdown(scopeBranches()); drawActTable();
+});
 
 /* =====================================================================
    RENDER
@@ -1556,8 +1443,8 @@ function render() {
   MATCH = matchAll();
   M.rows = ACT.filter(r => inScope(r) && inPeriod(r));
   if (M.pick && !M.rows.some(pickMatch)) M.pick = null;
-  drawOverview();
-  showDrill(DRILL);
+  const branches = scopeBranches();
+  drawHeader(); drawKpis(branches); drawTrend(branches); drawBreakdown(branches); drawActTable();
 }
 
 /* =====================================================================
@@ -1576,12 +1463,11 @@ async function loadAll() {
     byId('meRole').textContent = ME.role;
     byId('logBtn').hidden = !ME.canLog;
     const cn = byId('conn'); cn.textContent = 'Sheet connected'; cn.className = 'dot ok'; cn.title = '';
-
     MAP = d.mapping || []; MAP_ERR = d.mapErr || '';
     if (d.actErr) { ACT_ERR = d.actErr; ACT = null; } else { ACT_ERR = ''; ACT = d.activities || []; }
     if (d.planErr) { PLAN_ERR = d.planErr; PLAN = null; } else { PLAN_ERR = ''; setPlan(d.plan); }
     applyMapping(); tagRows();
-    refreshPeriods(); refreshCluster(); refreshBranch(); refreshActs();
+    refreshPeriods(); refreshCluster(); refreshBranch();
     if (FIRST_LOAD) { fPeriod.val = defaultPeriod(); fPeriod.label(); FIRST_LOAD = false; }
     render();
     byId('upd').textContent = 'Updated ' + new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
