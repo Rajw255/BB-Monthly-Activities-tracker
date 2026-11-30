@@ -24,7 +24,7 @@
   :focus-visible { outline:2px solid var(--focus); outline-offset:1px; }
   [hidden] { display:none !important; }
 
-  /* ---------- Header  ---------- */
+  /* ---------- Header ---------- */
   .top { display:flex; flex-wrap:wrap; align-items:center; gap:8px 10px; margin-bottom:14px; }
   .top h1 { margin:0; }
   .top .grow { flex:1; }
@@ -214,6 +214,16 @@
   .app > .wrap { max-width:1280px; margin:0; width:100%; padding:20px 24px 40px; }
   .scrim { display:none; }
   #filtersBtn { display:none; }
+  /* branch rows in Plan vs actual expand to their sessions */
+  table.plan > thead > tr > th:first-child, table.plan > tbody > tr > td.l:first-child { min-width:150px; }
+  table.plan tr.grp td.l .tog, table.plan td.bt .tog { margin-right:2px; }
+  table.plan td.bt { cursor:pointer; }
+  table.plan td.bt:hover { text-decoration:underline; }
+  table.plan tr.det > td { padding:6px 10px 12px 28px; background:#f7f9f8; text-align:left; }
+  table.mini { width:100%; background:var(--panel); border:1px solid var(--line); border-radius:6px; border-collapse:separate; border-spacing:0; }
+  table.mini th { position:static; background:#f8faf9; font-size:11px; }
+  table.mini th, table.mini td { padding:5px 8px; font-size:12px; border-bottom:1px solid var(--line2); }
+  table.mini tr:last-child td { border-bottom:0; }
   .ver { margin-top:18px; font-size:11px; color:var(--muted); text-align:right; }
   .toast { position:fixed; left:50%; bottom:24px; transform:translateX(-50%); background:var(--ink); color:#fff; padding:10px 16px; border-radius:8px; font-size:13px; z-index:100; box-shadow:0 8px 24px rgba(20,38,43,.25); }
 
@@ -258,7 +268,7 @@
     <div class="side-foot">
       <div class="who"><b id="meName"></b></div>
       <div class="row"><span class="badge" id="conn">Connecting…</span><button type="button" class="linkbtn" id="signOut">Sign out</button></div>
-      <div class="ver" style="margin:0;text-align:left">Version 5.2</div>
+      <div class="ver" style="margin:0;text-align:left">Version 5.3</div>
     </div>
   </aside>
   <div class="scrim" id="scrim"></div>
@@ -901,13 +911,15 @@ function drawActTable() {
     esc(M.pick.val + (M.pick.type ? ', ' + M.pick.type : '')) + ' ✕</button>' : '';
   if (M.pick) chip.querySelector('button').onclick = () => { M.pick = null; drawVolSummary(); drawActTable(); };
 
-  let h = '<thead><tr>' + ACT_COLS.map(c => {
+  const vol = M.view === 'vol';
+  const COLS = vol ? ACT_COLS.filter(c => !['intended', 'invited', 'ipct'].includes(c.k)).map(c => c.k === 'attendees' ? Object.assign({}, c, { t: 'Attended' }) : c) : ACT_COLS;
+  let h = '<thead><tr>' + COLS.map(c => {
     const s = M.sortK === c.k;
     return '<th data-k="' + c.k + '" tabindex="0" class="' + (c.l ? 'l ' : '') + (c.nw ? 'nw ' : '') + (s ? 'sorted' : '') + '"' +
       (c.tip ? ' title="' + c.tip + '"' : '') + (s ? ' aria-sort="' + (M.sortDir > 0 ? 'ascending' : 'descending') + '"' : '') + '>' +
       c.t + ' <span class="arr">' + (s ? (M.sortDir > 0 ? '▲' : '▼') : '') + '</span></th>';
   }).join('') + '</tr></thead><tbody>';
-  if (!rows.length) h += '<tr><td class="msg" colspan="' + ACT_COLS.length + '">No sessions match this selection.</td></tr>';
+  if (!rows.length) h += '<tr><td class="msg" colspan="' + COLS.length + '">No sessions match this selection.</td></tr>';
   rows.forEach(r => {
     const p = intendedPct(r), iv = numOf(r.intended);
     h += '<tr>' +
@@ -915,8 +927,8 @@ function drawActTable() {
       '<td class="l">' + esc(r.cluster || '—') + '</td>' +
       '<td class="l">' + esc(r.branch || '—') + '</td>' +
       '<td class="l">' + esc(typeOf(r)) + '</td>' +
-      numCell(iv) + numCell(r.invited) + numCell(r.attendees) +
-      (p === null ? '<td class="na">—</td>' : '<td class="att ' + attCls(p) + '">' + fmt1(p) + '%</td>') +
+      (vol ? numCell(r.attendees) : numCell(iv) + numCell(r.invited) + numCell(r.attendees) +
+        (p === null ? '<td class="na">—</td>' : '<td class="att ' + attCls(p) + '">' + fmt1(p) + '%</td>')) +
       statusCell(r.sheet, r.sheetUrl) + statusCell(r.pic, r.picUrl) +
       '<td class="agenda" title="' + esc(r.agenda) + '">' + esc(r.agenda || '—') + '</td></tr>';
   });
@@ -1006,7 +1018,14 @@ function statsOf(cells) {
   return { due: cells.length, done: done, comp: cells.length ? done / cells.length * 100 : null };
 }
 
+/* Which planned session a scheduled session was counted for */
+function planText(r) {
+  if (!PLAN || PLAN_ERR) return '—';
+  const m = MATCH.sess.get(r);
+  return m ? m.p.activity + ', ' + shortDate(m.p.date) : 'Not in plan';
+}
 const PLAN_OPEN = new Set();
+const PLAN_BOPEN = new Set();   // branches expanded to show their sessions
 const PLAN_SORT = { k: 'comp', dir: 1 };
 const compTd = p => {
   if (p === null) return '<td class="na">—</td>';
@@ -1042,8 +1061,27 @@ function drawPlan() {
     const tds = cellsOf(b).map(c => c.st === 'missed'
       ? '<td class="ps ps-missed" title="Not held">✗</td>'
       : '<td class="ps ps-ontime" title="Held ' + esc(fmtDate(c.sess)) + '">✓</td>').join('');
-    return '<tr' + (child ? ' class="child"' : '') + '><td class="l">' + esc(b) + '</td>' + tds +
-      '<td>' + st.done + '/' + st.due + '</td>' + compTd(st.comp) + '</tr>';
+    const open = PLAN_BOPEN.has(b);
+    return '<tr class="brow' + (child ? ' child' : '') + '"><td class="l bt" data-b="' + esc(b) + '" tabindex="0" aria-expanded="' + open + '">' +
+      '<span class="tog">' + (open ? '▼' : '▶') + '</span>' + esc(b) + '</td>' + tds +
+      '<td>' + st.done + '/' + st.due + '</td>' + compTd(st.comp) + '</tr>' + (open ? sessRows(b) : '');
+  };
+  /* the branch's scheduled sessions in this period, in the same format as the session details table */
+  const sessRows = b => {
+    const rs = M.rows.filter(r => isSched(r) && r.branch === b).sort((x, y) => (y.date || '').localeCompare(x.date || ''));
+    let t = '<table class="mini"><thead><tr><th class="l nw">Date</th><th class="l">Session type</th><th class="l">Counts for</th>' +
+      '<th>Intended partners attended</th><th>To be invited</th><th>Total attended</th><th>Intended %</th>' +
+      '<th>Attendance sheet</th><th>Picture</th><th class="l">Agenda</th></tr></thead><tbody>';
+    if (!rs.length) t += '<tr><td class="msg" colspan="10">No scheduled sessions logged for ' + esc(b) + ' in this period.</td></tr>';
+    rs.forEach(r => {
+      const p = intendedPct(r), iv = numOf(r.intended);
+      t += '<tr><td class="l nw">' + fmtDate(r) + '</td><td class="l">' + esc(typeOf(r)) + '</td><td class="l">' + esc(planText(r)) + '</td>' +
+        numCell(iv) + numCell(r.invited) + numCell(r.attendees) +
+        (p === null ? '<td class="na">—</td>' : '<td class="att ' + attCls(p) + '">' + fmt1(p) + '%</td>') +
+        statusCell(r.sheet, r.sheetUrl) + statusCell(r.pic, r.picUrl) +
+        '<td class="agenda" title="' + esc(r.agenda) + '">' + esc(r.agenda || '—') + '</td></tr>';
+    });
+    return '<tr class="det"><td colspan="' + (items.length + 3) + '">' + t + '</tbody></table></td></tr>';
   };
   const groupRow = (label, bs, cls, extra) => {
     const st = statsOf([].concat(...bs.map(cellsOf)));
@@ -1080,7 +1118,7 @@ function drawPlan() {
     tools.innerHTML = '<button type="button" class="linkbtn inl" data-a="open">Expand all</button>' +
                       '<button type="button" class="linkbtn inl" data-a="close">Collapse all</button>';
     tools.querySelectorAll('button').forEach(btn => btn.onclick = () => {
-      if (btn.dataset.a === 'open') Object.keys(g).forEach(c => PLAN_OPEN.add(c)); else PLAN_OPEN.clear();
+      if (btn.dataset.a === 'open') Object.keys(g).forEach(c => PLAN_OPEN.add(c)); else { PLAN_OPEN.clear(); PLAN_BOPEN.clear(); }
       drawPlan();
     });
   } else {
@@ -1101,6 +1139,11 @@ function drawPlan() {
     };
     th.onclick = go;
     th.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } };
+  });
+  tbl.querySelectorAll('td.bt').forEach(td => {
+    const go = e => { e.stopPropagation(); const b = td.dataset.b; PLAN_BOPEN.has(b) ? PLAN_BOPEN.delete(b) : PLAN_BOPEN.add(b); drawPlan(); };
+    td.onclick = go;
+    td.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(e); } };
   });
   tbl.querySelectorAll('tr.grp').forEach(tr => {
     const go = () => { const c = tr.dataset.c; PLAN_OPEN.has(c) ? PLAN_OPEN.delete(c) : PLAN_OPEN.add(c); drawPlan(); };
