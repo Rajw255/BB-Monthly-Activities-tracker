@@ -3,281 +3,426 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Monthly activities</title>
+<title>BB activities – partner engagement</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <script src="config.js"></script>
 <style>
+  /* ---------- Tokens ---------- */
   :root {
-    --bg:#f2f5f4; --panel:#ffffff; --ink:#14262b; --muted:#5d6e72; --line:#dbe3e1; --line2:#e8eeec;
-    --score:#4b46b8; --up:#0f6b5c; --down:#b3402f; --focus:#4b46b8;
-    --b0:#8a989b; --b0s:#eef1f1;
-    --b1:#a06d0c; --b1s:#fbf0d9;
-    --b2:#2f8a76; --b2s:#dcf0ea;
-    --b3:#0f6b5c; --b3s:#c4e4db;
-    --b4:#4b46b8; --b4s:#e3e2f7;
+    --paper:#f5f6f4; --side:#eceeeb; --panel:#ffffff;
+    --ink:#1b232c; --muted:#5f6b76; --faint:#8c96a0; --line:#e1e4e0; --line2:#eef0ed;
+    --plan:#27466e; --plan-s:#e5ebf2;          /* planned (mandatory calendar) */
+    --vol:#5f8f80;  --vol-s:#e4eee9;           /* voluntary */
+    --good:#2f6b4f; --good-s:#e3efe8;
+    --warn:#a5680f; --warn-s:#f5ecda;
+    --bad:#a6402a;  --bad-s:#f4e3dd;
+    --focus:#27466e;
+    /* aliases used by the drill-down tables */
+    --bg:var(--paper); --b0:var(--faint); --b0s:var(--line2); --b1:var(--warn); --b1s:var(--warn-s);
+    --b3:var(--good); --b3s:var(--good-s); --b4:var(--plan); --b4s:var(--plan-s); --up:var(--good); --down:var(--bad);
   }
   * { box-sizing:border-box; }
-  body { margin:0; background:var(--bg); color:var(--ink); font-family:'IBM Plex Sans',system-ui,sans-serif; font-size:14px; }
-  .wrap { max-width:1240px; margin:0 auto; padding:20px 20px 40px; }
-  h1 { font-size:20px; font-weight:600; margin:0 0 14px; }
+  html, body { margin:0; }
+  body { background:var(--paper); color:var(--ink); font-family:'IBM Plex Sans',system-ui,-apple-system,'Segoe UI',sans-serif; font-size:13.5px; line-height:1.45; }
   :focus-visible { outline:2px solid var(--focus); outline-offset:1px; }
   [hidden] { display:none !important; }
+  .num { font-variant-numeric:tabular-nums; }
+  @media (prefers-reduced-motion: reduce) { * { transition:none !important; animation:none !important; } }
 
-  /* ---------- Header ---------- */
-  .top { display:flex; flex-wrap:wrap; align-items:center; gap:8px 10px; margin-bottom:14px; }
-  .top h1 { margin:0; }
-  .top .grow { flex:1; }
-  .upd { font-size:12px; color:var(--muted); }
-  .badge { display:inline-flex; align-items:center; gap:6px; font-size:12px; font-weight:500; padding:3px 10px; border-radius:999px; background:var(--b0s); color:var(--muted); }
-  .badge::before { content:""; width:7px; height:7px; border-radius:50%; background:currentColor; }
-  .badge.ok { background:var(--b3s); color:var(--b3); }
-  .badge.bad { background:#f8e3df; color:var(--down); }
-  .me { display:flex; align-items:center; gap:4px; font-size:12.5px; color:var(--muted); }
-  .me b { color:var(--ink); font-weight:500; max-width:200px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  #gate { max-width:420px; margin:14vh auto 0; background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:28px 24px; text-align:center; }
-  #gate h1 { margin-bottom:6px; }
-  #gate p { color:var(--muted); margin:0 0 20px; }
-  #gate .btn { padding:11px 18px; font-size:14px; }
-  #gate .inl2 { display:block; margin-top:16px; font-size:13px; color:var(--muted); }
-  #gateMsg { margin-top:14px; font-size:13px; }
-  .btn { all:unset; box-sizing:border-box; cursor:pointer; display:inline-flex; align-items:center; gap:6px; background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:6px 12px; font-size:13px; font-weight:500; white-space:nowrap; }
-  .btn:hover { border-color:#b9c6c3; }
-  .btn.primary { background:var(--b3); border-color:var(--b3); color:#fff; }
-  .btn.primary:hover { background:#0c5a4d; }
+  /* ---------- Buttons ---------- */
+  .btn { all:unset; box-sizing:border-box; cursor:pointer; display:inline-flex; align-items:center; gap:6px; background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:7px 13px; font-size:13px; font-weight:500; white-space:nowrap; color:var(--ink); }
+  .btn:hover { border-color:#c9cec8; }
+  .btn.primary { background:var(--plan); border-color:var(--plan); color:#fff; }
+  .btn.primary:hover { background:#1f3a5c; }
   .btn[disabled] { opacity:.55; cursor:not-allowed; }
-  .btn:focus-visible { outline:2px solid var(--focus); outline-offset:1px; }
-
-  /* ---------- Top control bar ---------- */
-  .controls { display:flex; flex-wrap:wrap; gap:8px 10px; align-items:flex-end; background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:8px 10px; }
-  .ctl-label { display:block; font-size:11px; font-weight:500; color:var(--muted); margin-bottom:2px; }
-  .linkbtn { all:unset; cursor:pointer; color:var(--muted); font-size:12.5px; padding:6px 4px; margin-left:auto; white-space:nowrap; }
+  .btn:focus-visible { outline:2px solid var(--focus); outline-offset:2px; }
+  .linkbtn { all:unset; cursor:pointer; color:var(--muted); font-size:12.5px; padding:4px 2px; white-space:nowrap; }
   .linkbtn:hover { color:var(--ink); text-decoration:underline; }
+  .linkbtn:focus-visible { outline:2px solid var(--focus); }
+  .linkbtn.inl { padding:2px 6px; }
 
-  /* Single-select searchable dropdown */
-  .ss { position:relative; width:165px; }
-  .ss.wide { width:200px; }
-  .ss-btn { all:unset; box-sizing:border-box; width:100%; display:flex; align-items:center; gap:6px; background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:5px 8px; font-size:13px; cursor:pointer; }
-  .ss-btn:hover { border-color:#b9c6c3; }
-  .ss.open .ss-btn { border-color:var(--focus); box-shadow:0 0 0 3px rgba(75,70,184,.12); }
+  /* ---------- Layout ---------- */
+  .app { display:grid; grid-template-columns:244px minmax(0,1fr); min-height:100vh; background:linear-gradient(90deg, var(--side) 0 243px, var(--line) 243px 244px, transparent 244px); }
+  .side { background:var(--side); padding:22px 18px 18px; display:flex; flex-direction:column; gap:18px; position:sticky; top:0; height:100vh; }
+  .brand b { display:block; font-size:15px; font-weight:600; letter-spacing:-.01em; }
+  .brand span { font-size:12px; color:var(--muted); }
+  .filters { display:flex; flex-direction:column; gap:12px; }
+  .side .ss { width:100%; }
+  .side-foot { margin-top:auto; display:flex; flex-direction:column; gap:8px; font-size:12px; color:var(--muted); border-top:1px solid var(--line); padding-top:14px; }
+  .who b { display:block; color:var(--ink); font-weight:500; font-size:13px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .side-foot .row { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+  .dot { display:inline-flex; align-items:center; gap:6px; }
+  .dot::before { content:""; width:7px; height:7px; border-radius:50%; background:var(--faint); }
+  .dot.ok::before { background:var(--good); } .dot.bad::before { background:var(--bad); }
+  .main { padding:26px 32px 48px; max-width:1320px; width:100%; }
+  .scrim { display:none; }
+
+  /* ---------- Header + story ---------- */
+  .head { display:flex; align-items:flex-start; gap:12px; flex-wrap:wrap; }
+  .head .titles { flex:1; min-width:260px; }
+  .scope { font-size:12.5px; color:var(--muted); margin:0 0 2px; }
+  h1.period { font-size:26px; font-weight:600; letter-spacing:-.02em; margin:0; line-height:1.15; }
+  .head .acts { display:flex; align-items:center; gap:8px; }
+  .upd { font-size:12px; color:var(--faint); }
+  #filtersBtn { display:none; }
+  .story { margin:18px 0 22px; max-width:70ch; }
+  .story .lead { font-size:18px; line-height:1.45; margin:0 0 6px; font-weight:400; }
+  .story .lead b { font-weight:600; }
+  .story .sub { font-size:13.5px; color:var(--muted); margin:0; }
+
+  /* KPI strip: one panel, figures separated by hairlines */
+  .kpis { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); background:var(--panel); border:1px solid var(--line); border-radius:8px; }
+  .kpi { padding:14px 18px 15px; border-left:1px solid var(--line2); min-width:0; }
+  .kpi:first-child { border-left:0; }
+  .kpi .kl { font-size:12.5px; color:var(--muted); }
+  .kpi .kv { font-size:26px; font-weight:600; letter-spacing:-.02em; margin:2px 0 1px; font-variant-numeric:tabular-nums; }
+  .kpi .kv small { font-size:14px; font-weight:500; color:var(--muted); margin-left:2px; }
+  .kpi .kd { font-size:12px; font-variant-numeric:tabular-nums; }
+  .kpi .ks { font-size:12px; color:var(--faint); margin-top:4px; }
+  .pos { color:var(--good); } .neg { color:var(--bad); } .flat { color:var(--muted); }
+
+  /* ---------- Panels ---------- */
+  .grid2 { display:grid; grid-template-columns:minmax(0,1.75fr) minmax(0,1fr); gap:16px; margin-top:16px; }
+  .panel { background:var(--panel); border:1px solid var(--line); border-radius:8px; min-width:0; }
+  .panel + .panel, .block { margin-top:16px; }
+  .grid2 .panel + .panel { margin-top:0; }
+  .ph { display:flex; align-items:center; flex-wrap:wrap; gap:8px 14px; padding:13px 16px 0; }
+  .ph h2 { font-size:14.5px; font-weight:600; margin:0; }
+  .ph .hint { font-size:12px; color:var(--muted); }
+  .ph .grow { flex:1; }
+  .pb { padding:12px 16px 16px; }
+  .legend { display:flex; gap:14px; font-size:12px; color:var(--muted); }
+  .legend i { display:inline-block; width:10px; height:10px; border-radius:2px; margin-right:5px; vertical-align:-1px; }
+  .chartbox { position:relative; height:250px; }
+  .seg { display:inline-flex; background:var(--paper); border:1px solid var(--line); border-radius:6px; padding:2px; }
+  .seg button { all:unset; cursor:pointer; padding:4px 11px; border-radius:4px; font-size:12.5px; font-weight:500; color:var(--muted); }
+  .seg button[aria-pressed="true"] { background:var(--panel); color:var(--ink); box-shadow:0 1px 2px rgba(27,35,44,.14); }
+  .seg button:focus-visible { outline:2px solid var(--focus); }
+
+  /* What stands out */
+  .notes { list-style:none; margin:0; padding:4px 16px 16px; display:flex; flex-direction:column; }
+  .notes li { padding:11px 0 11px 18px; border-top:1px solid var(--line2); position:relative; font-size:13.5px; }
+  .notes li:first-child { border-top:0; }
+  .notes li::before { content:""; position:absolute; left:0; top:18px; width:7px; height:7px; border-radius:50%; background:var(--faint); }
+  .notes li.good::before { background:var(--good); } .notes li.warn::before { background:var(--warn); } .notes li.bad::before { background:var(--bad); }
+  .notes li span { color:var(--muted); }
+
+  /* Activity mix */
+  .mix { padding:6px 8px 12px; }
+  .mx { all:unset; box-sizing:border-box; cursor:pointer; display:grid; grid-template-columns:minmax(120px,190px) minmax(0,1fr) 46px 64px 52px; align-items:center; gap:12px; width:100%; padding:7px 8px; border-radius:6px; font-size:13px; }
+  .mx:hover { background:var(--paper); }
+  .mx.on { background:var(--plan-s); }
+  .mx:focus-visible { outline:2px solid var(--focus); }
+  .mx .nm { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .mx .nm small { display:block; font-size:11.5px; color:var(--faint); }
+  .mx .bar { height:8px; background:var(--line2); border-radius:4px; overflow:hidden; }
+  .mx .bar i { display:block; height:100%; border-radius:4px; }
+  .mx .n { text-align:right; font-weight:600; font-variant-numeric:tabular-nums; }
+  .mx .a, .mx .d { text-align:right; font-size:12px; color:var(--muted); font-variant-numeric:tabular-nums; }
+  .mx-head { display:grid; grid-template-columns:minmax(120px,190px) minmax(0,1fr) 46px 64px 52px; gap:12px; padding:0 8px 4px; font-size:11.5px; color:var(--faint); }
+  .mx-head span:nth-child(n+3) { text-align:right; }
+
+  /* ---------- Tables ---------- */
+  .tablewrap { overflow-x:auto; }
+  table { width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums; }
+  th, td { padding:8px 10px; font-size:13px; text-align:right; border-bottom:1px solid var(--line2); white-space:nowrap; }
+  tr:last-child td { border-bottom:0; }
+  th { position:sticky; top:0; background:#fafbfa; font-weight:500; color:var(--muted); font-size:12px; border-bottom:1px solid var(--line); z-index:2; }
+  th.l, td.l { text-align:left; }
+  th[data-k], th[data-sk] { cursor:pointer; user-select:none; }
+  th[data-k]:hover, th[data-sk]:hover, th.sorted { color:var(--ink); }
+  th .arr { display:inline-block; width:10px; font-size:9px; }
+  tbody tr:hover { background:#fafbfa; }
+  td.na, .na { color:var(--faint); }
+  .scroll { max-height:620px; overflow:auto; }
+  .freeze { max-height:calc(100vh - 140px); overflow:auto; }
+  td .sub, th .sub { display:block; font-size:11.5px; font-weight:400; color:var(--faint); line-height:1.25; }
+
+  /* Branch scorecard */
+  table.sc td.l a, table.sc td.l button.bn { all:unset; cursor:pointer; font-weight:500; }
+  table.sc td.l button.bn:hover { text-decoration:underline; }
+  table.sc td.l button.bn:focus-visible { outline:2px solid var(--focus); }
+  table.sc tr.grp td { background:#fafbfa; font-weight:600; cursor:pointer; }
+  table.sc tr.grp td .sub { font-weight:400; }
+  table.sc tr.child td.l { padding-left:30px; }
+  .tog { display:inline-block; width:14px; color:var(--faint); font-size:10px; }
+  .meter { display:inline-flex; align-items:center; gap:8px; justify-content:flex-end; }
+  .meter .tr { width:64px; height:6px; border-radius:3px; background:var(--line2); overflow:hidden; }
+  .meter .tr i { display:block; height:100%; background:var(--ink); }
+  .meter.good .tr i { background:var(--good); } .meter.warn .tr i { background:var(--warn); } .meter.bad .tr i { background:var(--bad); }
+  .meter span { min-width:34px; }
+  .chip { display:inline-block; font-size:12px; font-weight:500; padding:2px 9px; border-radius:999px; white-space:nowrap; }
+  .chip.good { color:var(--good); background:var(--good-s); }
+  .chip.warn { color:var(--warn); background:var(--warn-s); }
+  .chip.bad { color:var(--bad); background:var(--bad-s); }
+  .chip.idle { color:var(--muted); background:var(--line2); }
+  svg.spark { display:block; margin-left:auto; }
+
+  /* ---------- Drill-down ---------- */
+  .tabs { display:flex; gap:2px; border-bottom:1px solid var(--line); padding:0 10px; }
+  .tab { all:unset; cursor:pointer; padding:12px 12px 10px; font-weight:500; color:var(--muted); border-bottom:2px solid transparent; margin-bottom:-1px; font-size:13.5px; }
+  .tab:hover { color:var(--ink); }
+  .tab[aria-selected="true"] { color:var(--ink); font-weight:600; border-bottom-color:var(--plan); }
+  .tab:focus-visible { outline:2px solid var(--focus); outline-offset:-2px; }
+  .dhead { display:flex; flex-wrap:wrap; align-items:center; gap:8px 14px; padding:10px 16px; border-bottom:1px solid var(--line2); }
+  .dhead .grow { flex:1; }
+  .dhead .hint { font-size:12px; color:var(--muted); }
+  .dhead input[type=search] { width:240px; padding:6px 10px; border:1px solid var(--line); border-radius:6px; font:inherit; font-size:13px; background:var(--panel); color:var(--ink); }
+  .fchip { all:unset; cursor:pointer; font-size:12px; font-weight:500; color:var(--plan); background:var(--plan-s); padding:3px 10px; border-radius:999px; }
+  .fchip:hover { text-decoration:underline; }
+
+  /* plan / voluntary matrices (carried over) */
+  .drill th, .drill td { white-space:normal; vertical-align:top; padding:7px 8px; font-size:12.5px; }
+  .drill td.nw, .drill th.nw { white-space:nowrap; }
+  table.plan th.pc { text-align:center; }
+  table.plan td.ps { text-align:center; font-weight:600; white-space:nowrap; }
+  .ps-ontime { color:var(--good); background:var(--good-s); }
+  .ps-late   { color:var(--warn); background:var(--warn-s); }
+  .ps-missed { color:var(--bad); background:var(--bad-s); }
+  td.comp { font-weight:600; white-space:nowrap; }
+  .cbar { display:inline-block; width:56px; height:6px; background:var(--line2); border-radius:3px; vertical-align:middle; margin-right:6px; overflow:hidden; }
+  .cbar i { display:block; height:100%; }
+  table.plan tr.child td { background:#fcfcfb; }
+  table.plan tr.child td.l { padding-left:28px; }
+  table.plan tr.child td.ps, #volSum td.ps { white-space:normal; }
+  table.plan tr.tot td { font-weight:600; background:#fafbfa; border-top:1px solid var(--line); }
+  table.plan tr.grp td.l { font-weight:600; cursor:pointer; }
+  table.plan .sub { display:block; font-size:11px; font-weight:400; color:var(--faint); line-height:1.2; }
+  table.sum td.c { cursor:pointer; }
+  table.sum td.c:hover { background:var(--plan-s); text-decoration:underline; }
+  table.sum td.on { background:var(--plan-s); box-shadow:inset 0 0 0 1px var(--plan); font-weight:600; }
+  table.sum tr.tot td { cursor:default; }
+  table.sum td.zero { color:var(--faint); }
+  table.sum td.rowname { font-weight:500; cursor:pointer; }
+  table.sum td.rowname:hover { text-decoration:underline; }
+  .att.hi { color:var(--good); } .att.mid { color:var(--warn); } .att.lo { color:var(--bad); }
+  .st { display:inline-block; font-size:11.5px; font-weight:500; padding:1px 8px; border-radius:999px; text-decoration:none; white-space:nowrap; }
+  .st.ok { color:var(--good); background:var(--good-s); }
+  .st.no { color:var(--bad); background:var(--bad-s); }
+  a.st:hover { text-decoration:underline; }
+  .kind { font-size:12px; }
+  .kind::before { content:""; display:inline-block; width:8px; height:8px; border-radius:2px; margin-right:6px; vertical-align:0; background:var(--plan); }
+  .kind.vol::before { background:var(--vol); }
+  td.agenda { text-align:left; min-width:200px; max-width:340px; white-space:normal !important; }
+
+  .msg { padding:24px 16px; color:var(--muted); text-align:left !important; white-space:normal !important; }
+  .err { color:var(--bad); }
+  .ver { margin-top:22px; font-size:11.5px; color:var(--faint); }
+
+  /* ---------- Searchable single-select ---------- */
+  .ctl-label { display:block; font-size:12px; font-weight:500; color:var(--muted); margin-bottom:4px; }
+  .ss { position:relative; width:180px; }
+  .ss-btn { all:unset; box-sizing:border-box; width:100%; display:flex; align-items:center; gap:6px; background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:7px 10px; font-size:13px; cursor:pointer; }
+  .ss-btn:hover { border-color:#c9cec8; }
+  .ss.open .ss-btn { border-color:var(--focus); box-shadow:0 0 0 3px rgba(39,70,110,.12); }
   .ss-v { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .ss-v.all { color:var(--muted); }
   .ss-btn svg { flex:none; color:var(--muted); transition:transform .15s; }
   .ss.open .ss-btn svg { transform:rotate(180deg); }
-  .ss-pop { display:none; position:absolute; z-index:30; top:calc(100% + 4px); left:0; min-width:100%; width:300px; background:var(--panel); border:1px solid var(--line); border-radius:8px; box-shadow:0 10px 28px rgba(20,38,43,.14); overflow:hidden; }
+  .ss-pop { display:none; position:absolute; z-index:40; top:calc(100% + 4px); left:0; min-width:100%; width:260px; background:var(--panel); border:1px solid var(--line); border-radius:8px; box-shadow:0 12px 30px rgba(27,35,44,.16); overflow:hidden; }
   .ss.open .ss-pop { display:block; }
-  .ss-q { width:100%; border:0; border-bottom:1px solid var(--line); padding:10px 12px; font:inherit; outline:none; }
-  .ss-list { list-style:none; margin:0; padding:4px; max-height:260px; overflow:auto; }
-  .ss-list li { display:flex; align-items:center; gap:8px; padding:7px 8px; border-radius:4px; cursor:pointer; word-break:break-all; }
+  .ss-q { width:100%; border:0; border-bottom:1px solid var(--line); padding:9px 11px; font:inherit; outline:none; background:var(--panel); color:var(--ink); }
+  .ss-list { list-style:none; margin:0; padding:4px; max-height:300px; overflow:auto; }
+  .ss-list li { display:flex; align-items:center; gap:8px; padding:7px 8px; border-radius:4px; cursor:pointer; }
   .ss-list li .ck { width:14px; flex:none; color:var(--focus); font-weight:600; }
-  .ss-list li.act { background:var(--bg); }
+  .ss-list li.act { background:var(--paper); }
   .ss-list li.sel { font-weight:600; }
   .ss-list li.empty { color:var(--muted); cursor:default; }
-  @media (prefers-reduced-motion: reduce) { .ss-btn svg { transition:none; } }
 
-  .seg { display:inline-flex; background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:2px; }
-  .seg button { all:unset; cursor:pointer; padding:6px 14px; border-radius:4px; font-size:13px; font-weight:500; color:var(--muted); }
-  .seg button[aria-pressed="true"] { background:var(--panel); color:var(--ink); box-shadow:0 1px 2px rgba(20,38,43,.15); }
-  .seg button:focus-visible { outline:2px solid var(--focus); }
-
-  /* ---------- Tabs ---------- */
-  .tabs { display:flex; gap:2px; border-bottom:1px solid var(--line); margin:12px 0 12px; }
-  .tab { all:unset; cursor:pointer; padding:9px 16px; font-weight:500; color:var(--muted); border-bottom:2px solid transparent; margin-bottom:-1px; }
-  .tab:hover { color:var(--ink); }
-  .tab[aria-selected="true"] { color:var(--ink); font-weight:600; border-bottom-color:var(--ink); }
-  .tab:focus-visible { outline:2px solid var(--focus); outline-offset:-2px; }
-
-  /* ---------- Cards ---------- */
-  .card { background:var(--panel); border:1px solid var(--line); border-radius:8px; }
-  .card-head { display:flex; flex-wrap:wrap; align-items:center; gap:8px 16px; padding:10px 14px; border-bottom:1px solid var(--line); }
-  .card-title { font-size:14px; font-weight:600; margin:0; }
-  .tag { display:inline-block; margin-left:6px; padding:1px 8px; border-radius:4px; background:var(--bg); color:var(--muted); font-size:12px; font-weight:500; vertical-align:1px; }
-  .stats { display:flex; gap:18px; color:var(--muted); font-size:13px; font-variant-numeric:tabular-nums; }
-  .stats b { color:var(--ink); font-weight:600; }
-  .card-head .grow { flex:1; }
-  .card-head input[type=search] { width:240px; padding:7px 10px; border:1px solid var(--line); border-radius:6px; font:inherit; }
-
-  .up { color:var(--up); } .down { color:var(--down); } .flat { color:var(--muted); }
-
-  .tablewrap { overflow-x:auto; }
-  table { width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums; }
-  th, td { padding:6px 10px; font-size:12.5px; text-align:right; border-bottom:1px solid var(--line2); white-space:nowrap; }
-  tr:last-child td { border-bottom:0; }
-  th { position:sticky; top:0; background:#f8faf9; font-weight:500; color:var(--muted); font-size:11px; border-bottom:1px solid var(--line); }
-  th.l, td.l { text-align:left; }
-  th[data-k] { cursor:pointer; user-select:none; }
-  th[data-k]:hover, th.sorted { color:var(--ink); }
-  th .arr { display:inline-block; width:10px; font-size:10px; }
-  tbody tr:hover { background:#f8faf9; }
-  td.na { color:var(--b0); }
-  .scroll { max-height:560px; overflow:auto; }
-
-  /* ---------- Monthly activities ---------- */
-  #pM th, #pM td { white-space:normal; vertical-align:top; padding:6px 8px; }
-  #pM td.nw, #pM th.nw { white-space:nowrap; }
-  #pM .st { white-space:nowrap; }
-  #pM .card + .card { margin-top:12px; }
-  .hintsm { font-size:12px; color:var(--muted); }
-  .freeze { max-height:calc(100vh - 120px); overflow:auto; }
-  .freeze thead th { position:sticky; top:0; z-index:2; background:#f8faf9; box-shadow:inset 0 -1px 0 var(--line); }
-  #pM .card[hidden] + .card { margin-top:0; }
-  table.sum td.c { cursor:pointer; }
-  table.sum td.c:hover { background:var(--b4s); text-decoration:underline; }
-  table.sum td.on { background:var(--b4s); box-shadow:inset 0 0 0 1px var(--b4); font-weight:600; }
-  table.sum tr.tot td { font-weight:600; background:#f8faf9; border-top:1px solid var(--line); cursor:default; }
-  table.sum td.zero { color:var(--b0); }
-  table.sum .sub { display:block; font-size:10.5px; font-weight:400; color:var(--muted); line-height:1.2; }
-  table.sum td.rowname { font-weight:500; cursor:pointer; }
-  table.sum td.rowname:hover { text-decoration:underline; }
-  .st { display:inline-block; font-size:11px; font-weight:600; padding:1px 8px; border-radius:999px; text-decoration:none; }
-  .st.ok { color:var(--b3); background:var(--b3s); }
-  .st.no { color:var(--down); background:#f8e3df; }
-  a.st:hover { text-decoration:underline; }
-  td.att { font-weight:600; }
-  .att.hi { color:var(--up); } .att.mid { color:var(--b1); } .att.lo { color:var(--down); }
-  #pM td.agenda { text-align:left; min-width:160px; }
-  .chip { all:unset; cursor:pointer; font-size:12px; font-weight:500; color:var(--b4); background:var(--b4s); padding:3px 10px; border-radius:999px; }
-  .chip:hover { text-decoration:underline; }
-  .chip:focus-visible { outline:2px solid var(--focus); }
-
-  /* Plan vs actual */
-  table.plan th.pc { text-align:center; }
-  table.plan td.ps { text-align:center; font-weight:600; white-space:nowrap; }
-  .ps-ontime { color:var(--b3); background:var(--b3s); }
-  .ps-late   { color:var(--b1); background:var(--b1s); }
-  .ps-missed { color:var(--down); background:#f8e3df; }
-  td.comp { font-weight:600; white-space:nowrap; }
-  .cbar { display:inline-block; width:56px; height:6px; background:var(--line2); border-radius:3px; vertical-align:middle; margin-right:6px; overflow:hidden; }
-  .cbar i { display:block; height:100%; }
-  table.plan tr.child td { background:#fbfcfc; }
-  table.plan tr.child td.l { padding-left:28px; }
-  table.plan tr.child td.ps, #volSum td.ps { white-space:normal; }
-  table.plan tr.tot td { font-weight:600; background:#f8faf9; border-top:1px solid var(--line); }
-  table.plan tr.grp td.l { font-weight:600; cursor:pointer; }
-  .tog { display:inline-block; width:14px; color:var(--muted); font-size:10px; }
-  .linkbtn.inl { margin-left:0; padding:2px 6px; }
-  table.plan .sub { display:block; font-size:10.5px; font-weight:400; color:var(--muted); line-height:1.2; }
-  .muted { color:var(--muted); }
-
-  .err { color:var(--down); }
-  .msg { padding:24px 14px; color:var(--muted); text-align:left !important; }
+  /* ---------- Sign-in ---------- */
+  #gate { max-width:420px; margin:14vh auto 0; background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:30px 26px; text-align:center; }
+  #gate h1 { font-size:20px; margin:0 0 6px; }
+  #gate p { color:var(--muted); margin:0 0 20px; }
+  #gate .btn { padding:11px 18px; font-size:14px; }
+  #gateMsg { margin-top:14px; font-size:13px; }
 
   /* ---------- Log a session dialog ---------- */
-  dialog.logdlg { border:0; padding:0; border-radius:10px; width:min(640px, calc(100vw - 20px)); max-height:calc(100vh - 20px); color:var(--ink); box-shadow:0 24px 60px rgba(20,38,43,.28); }
-  dialog.logdlg::backdrop { background:rgba(20,38,43,.45); }
+  dialog.logdlg { border:0; padding:0; border-radius:10px; width:min(620px, calc(100vw - 20px)); max-height:calc(100vh - 20px); color:var(--ink); background:var(--panel); box-shadow:0 24px 60px rgba(27,35,44,.28); }
+  dialog.logdlg::backdrop { background:rgba(27,35,44,.45); }
   .dl { display:flex; flex-direction:column; max-height:calc(100vh - 20px); }
-  .dl-head { display:flex; align-items:center; gap:10px; padding:12px 16px; border-bottom:1px solid var(--line); }
-  .dl-head h2 { font-size:15px; font-weight:600; margin:0; flex:1; }
+  .dl-head { display:flex; align-items:center; gap:10px; padding:14px 18px; border-bottom:1px solid var(--line); }
+  .dl-head h2 { font-size:15.5px; font-weight:600; margin:0; flex:1; }
   .x { all:unset; cursor:pointer; font-size:15px; line-height:1; color:var(--muted); padding:6px 8px; border-radius:4px; }
-  .x:hover { background:var(--bg); color:var(--ink); }
+  .x:hover { background:var(--paper); color:var(--ink); }
   .x:focus-visible { outline:2px solid var(--focus); }
-  .dl-body { padding:14px 16px 16px; overflow:auto; display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+  .dl-body { padding:16px 18px 18px; overflow:auto; display:grid; grid-template-columns:1fr 1fr; gap:14px; }
   .fld { display:flex; flex-direction:column; gap:4px; min-width:0; }
-  .fld.full, .nums { grid-column:1 / -1; }
-  .fld > label, .fld > .lab { font-size:12px; font-weight:500; color:var(--muted); }
+  .fld.full { grid-column:1 / -1; }
+  .fld > label, .fld > .lab { font-size:12.5px; font-weight:500; color:var(--muted); }
   .fld input, .fld select, .fld textarea { font:inherit; font-size:14px; padding:8px 10px; border:1px solid var(--line); border-radius:6px; background:var(--panel); color:var(--ink); width:100%; min-height:38px; }
-  .fld textarea { min-height:72px; resize:vertical; }
-  .fld input:focus, .fld select:focus, .fld textarea:focus { outline:none; border-color:var(--focus); box-shadow:0 0 0 3px rgba(75,70,184,.12); }
-  .fld .bad { border-color:var(--down); box-shadow:0 0 0 3px rgba(179,64,47,.12); }
-  .fld .hintsm.warn { color:var(--b1); }
-  .nums { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; }
-  .drop { border:1.5px dashed #c5d1ce; border-radius:8px; padding:14px 12px; text-align:center; color:var(--muted); font-size:13px; cursor:pointer; background:#fbfcfc; }
-  .drop:hover, .drop.over { border-color:var(--b3); background:var(--b3s); color:var(--ink); }
+  .fld textarea { min-height:76px; resize:vertical; }
+  .fld input:focus, .fld select:focus, .fld textarea:focus { outline:none; border-color:var(--focus); box-shadow:0 0 0 3px rgba(39,70,110,.12); }
+  .fld .bad { border-color:var(--bad); box-shadow:0 0 0 3px rgba(166,64,42,.12); }
+  .hintsm { font-size:12px; color:var(--muted); }
+  .hintsm.warn { color:var(--warn); }
+  .drop { border:1.5px dashed #c6ccc5; border-radius:8px; padding:14px 12px; text-align:center; color:var(--muted); font-size:13px; cursor:pointer; background:#fbfbfa; }
+  .drop:hover, .drop.over { border-color:var(--plan); background:var(--plan-s); color:var(--ink); }
   .drop:focus-visible { outline:2px solid var(--focus); }
   .drop[aria-disabled="true"] { opacity:.6; cursor:not-allowed; }
   .files { list-style:none; margin:6px 0 0; padding:0; display:flex; flex-direction:column; gap:4px; }
   .files:empty { display:none; }
-  .files li { display:flex; align-items:center; gap:10px; font-size:12.5px; padding:4px 4px 4px 4px; border:1px solid var(--line2); border-radius:6px; }
-  .files img, .files .ic { width:38px; height:38px; object-fit:cover; border-radius:4px; flex:none; background:var(--bg); display:flex; align-items:center; justify-content:center; font-size:10px; font-weight:600; color:var(--muted); }
+  .files li { display:flex; align-items:center; gap:10px; font-size:12.5px; padding:4px; border:1px solid var(--line2); border-radius:6px; }
+  .files img, .files .ic { width:38px; height:38px; object-fit:cover; border-radius:4px; flex:none; background:var(--paper); display:flex; align-items:center; justify-content:center; font-size:10px; font-weight:600; color:var(--muted); }
   .files .fn { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .files .sz { color:var(--muted); white-space:nowrap; font-variant-numeric:tabular-nums; }
   .files .stt { font-weight:600; white-space:nowrap; font-size:12px; color:var(--muted); }
-  .files .stt.done { color:var(--up); }
-  .dl-foot { display:flex; align-items:center; gap:8px; padding:12px 16px; border-top:1px solid var(--line); }
+  .files .stt.done { color:var(--good); }
+  .dl-foot { display:flex; align-items:center; gap:8px; padding:12px 18px; border-top:1px solid var(--line); }
   .dl-foot .note { flex:1; font-size:12.5px; color:var(--muted); }
-  .dl-foot .note.err { color:var(--down); }
+  .dl-foot .note.err { color:var(--bad); }
+  .toast { position:fixed; left:50%; bottom:24px; transform:translateX(-50%); background:var(--ink); color:#fff; padding:10px 16px; border-radius:8px; font-size:13px; z-index:100; box-shadow:0 8px 24px rgba(27,35,44,.25); }
 
-  .ver { margin-top:18px; font-size:11px; color:var(--muted); text-align:right; }
-  .toast { position:fixed; left:50%; bottom:24px; transform:translateX(-50%); background:var(--ink); color:#fff; padding:10px 16px; border-radius:8px; font-size:13px; z-index:100; box-shadow:0 8px 24px rgba(20,38,43,.25); }
-
+  /* ---------- Responsive ---------- */
+  @media (max-width:1100px) {
+    .grid2 { grid-template-columns:1fr; }
+    .grid2 .panel + .panel { margin-top:0; }
+  }
   @media (max-width:900px) {
-    .ss, .ss.wide { width:calc(50% - 5px); }
-    .card-head input[type=search] { width:100%; }
+    .app { grid-template-columns:minmax(0,1fr); background:none; }
+    .side { position:fixed; z-index:60; left:0; top:0; bottom:0; width:280px; height:auto; transform:translateX(-100%); transition:transform .2s ease; overflow-y:auto; }
+    .side.open { transform:none; box-shadow:0 0 40px rgba(27,35,44,.2); }
+    .scrim.open { display:block; position:fixed; inset:0; z-index:55; background:rgba(27,35,44,.35); }
+    #filtersBtn { display:inline-flex; }
+    .main { padding:18px 16px 40px; }
+    .kpis { grid-template-columns:1fr 1fr; }
+    .kpi:nth-child(3) { border-left:0; }
+    .kpi:nth-child(n+3) { border-top:1px solid var(--line2); }
+    h1.period { font-size:22px; }
+    .story .lead { font-size:16px; }
+    .mx, .mx-head { grid-template-columns:minmax(100px,1fr) minmax(0,1fr) 40px 56px; }
+    .mx .d, .mx-head span:last-child { display:none; }
+    .dhead input[type=search] { width:100%; }
   }
   @media (max-width:600px) {
     .dl-body { grid-template-columns:1fr; }
-    .nums { grid-template-columns:1fr 1fr 1fr; gap:8px; }
+    .head .acts .upd { display:none; }
   }
 </style>
 </head>
 <body>
 
-<!-- ================= Dashboard ================= -->
 <div id="gate" hidden>
-  <h1>Monthly activities</h1>
+  <h1>BB activities</h1>
   <p>Sign in with your company Google account to continue.</p>
   <a class="btn primary" id="signInBtn" href="#">Sign in with company Google account</a>
   <div id="gateMsg" class="err"></div>
 </div>
 
-<div class="wrap" id="main" hidden>
-  <div class="top">
-    <h1>Monthly activities</h1>
-    <div class="grow"></div>
-    <span class="badge" id="conn">Connecting…</span>
-    <span class="upd" id="upd"></span>
-    <button type="button" class="btn" id="refreshBtn">Refresh</button>
-    <button type="button" class="btn primary" id="logBtn" hidden>+ Log a session</button>
-    <span class="me"><b id="meName"></b><button type="button" class="linkbtn inl" id="signOut">Sign out</button></span>
-  </div>
+<div class="app" id="main" hidden>
+  <!-- ================= Left pane: filters ================= -->
+  <aside class="side" id="side" aria-label="Filters">
+    <div class="brand"><b>BB activities</b><span>Partner engagement tracker</span></div>
+    <div class="filters">
+      <div class="ss" id="fPeriod"></div>
+      <div class="ss" id="fCluster"></div>
+      <div class="ss" id="fBranch"></div>
+      <div class="ss" id="fAct"></div>
+      <div><button type="button" class="linkbtn" id="reset">Reset filters</button></div>
+    </div>
+    <div class="side-foot">
+      <div class="who"><b id="meName"></b><span id="meRole"></span></div>
+      <div class="row"><span class="dot" id="conn">Connecting</span><button type="button" class="linkbtn" id="signOut">Sign out</button></div>
+      <div class="ver" style="margin:0">Version 6</div>
+    </div>
+  </aside>
+  <div class="scrim" id="scrim"></div>
 
-  <div class="controls">
-    <div class="ss" id="fCluster"></div>
-    <div class="ss" id="fBranch"></div>
-    <div class="ss" id="fActFy"></div>
-    <div class="ss" id="fActQ"></div>
-    <div class="ss" id="fMonth"></div>
-    <button class="linkbtn" id="reset">Reset filters</button>
-  </div>
-
-  <div class="tabs" role="tablist">
-    <button class="tab" role="tab" data-v="sched" aria-selected="true">Scheduled</button>
-    <button class="tab" role="tab" data-v="vol" aria-selected="false">Voluntary</button>
-  </div>
-
-  <section id="pM" role="tabpanel">
-    <div id="actState" class="msg">Loading activities…</div>
-    <div id="actBody" hidden>
-      <div class="msg err" id="mapWarn" hidden style="padding:0 2px 10px"></div>
-      <div class="card" id="volCard" hidden>
-        <div class="card-head">
-          <h2 class="card-title"><span id="volTitle">Voluntary sessions</span><span class="tag" id="volPeriod"></span></h2>
-          <div class="grow"></div>
-          <span id="volTools"></span>
-        </div>
-        <div class="tablewrap freeze"><table class="sum plan" id="volSum"></table></div>
+  <!-- ================= Main ================= -->
+  <main class="main">
+    <div class="head">
+      <div class="titles">
+        <p class="scope" id="scopeLine">All branches</p>
+        <h1 class="period" id="periodTitle">Loading…</h1>
       </div>
-      <div class="card" id="planCard">
-        <div class="card-head">
-          <h2 class="card-title">Plan vs actual<span class="tag" id="planPeriod"></span></h2>
-          <div class="grow"></div>
-          <span id="planTools"></span>
-        </div>
-        <div class="tablewrap freeze"><table class="plan" id="planTbl"></table></div>
-      </div>
-      <div class="card">
-        <div class="card-head">
-          <h2 class="card-title" id="mDetTitle">Session details</h2>
-          <div class="stats" id="mStats"></div>
-          <span id="mChip"></span>
-          <div class="grow"></div>
-          <input type="search" id="mSearch" placeholder="Search branch, type, agenda" aria-label="Search sessions">
-        </div>
-        <div class="tablewrap scroll"><table id="mTbl"></table></div>
+      <div class="acts">
+        <button type="button" class="btn" id="filtersBtn" aria-controls="side">Filters</button>
+        <span class="upd" id="upd"></span>
+        <button type="button" class="btn" id="refreshBtn">Refresh</button>
+        <button type="button" class="btn primary" id="logBtn" hidden>Log a session</button>
       </div>
     </div>
-  </section>
-  <div class="ver">Version 5.1 · company sign-in</div>
+
+    <div id="actState" class="msg">Loading activities…</div>
+    <div id="actBody" hidden>
+      <div class="msg err" id="mapWarn" hidden style="padding:8px 0"></div>
+
+      <div class="story">
+        <p class="lead" id="lead"></p>
+        <p class="sub" id="leadSub"></p>
+      </div>
+
+      <div class="kpis" id="kpis"></div>
+
+      <div class="grid2">
+        <section class="panel" aria-labelledby="trendH">
+          <div class="ph">
+            <h2 id="trendH">Monthly activity</h2>
+            <div class="legend"><span><i style="background:var(--plan)"></i>Planned</span><span><i style="background:var(--vol)"></i>Voluntary</span></div>
+            <div class="grow"></div>
+            <div class="seg" id="trendMetric">
+              <button type="button" data-m="n" aria-pressed="true">Sessions</button>
+              <button type="button" data-m="a" aria-pressed="false">Attendees</button>
+            </div>
+          </div>
+          <div class="pb"><div class="chartbox"><canvas id="trendChart" aria-label="Sessions per month, planned and voluntary" role="img"></canvas></div></div>
+        </section>
+        <section class="panel" aria-labelledby="notesH">
+          <div class="ph"><h2 id="notesH">What stands out</h2></div>
+          <ul class="notes" id="notes"></ul>
+        </section>
+      </div>
+
+      <section class="panel block" aria-labelledby="mixH">
+        <div class="ph">
+          <h2 id="mixH">Activity mix</h2>
+          <span class="hint" id="mixHint">Select an activity to focus the page on it</span>
+        </div>
+        <div class="mix" id="mix"></div>
+      </section>
+
+      <section class="panel block" aria-labelledby="scH">
+        <div class="ph" style="padding-bottom:10px">
+          <h2 id="scH">Branch scorecard</h2>
+          <span class="hint">Branches needing attention are listed first. Select a branch to see only its activity.</span>
+          <div class="grow"></div>
+          <span id="scTools"></span>
+        </div>
+        <div class="tablewrap scroll"><table class="sc" id="scTbl"></table></div>
+      </section>
+
+      <section class="panel block drill" aria-label="Details">
+        <div class="tabs" role="tablist">
+          <button class="tab" role="tab" data-d="plan" aria-selected="true">Plan vs actual</button>
+          <button class="tab" role="tab" data-d="vol" aria-selected="false">Voluntary cadence</button>
+          <button class="tab" role="tab" data-d="log" aria-selected="false">Session log</button>
+        </div>
+        <div id="planCard">
+          <div class="dhead"><span class="hint">Each planned session counts as held if the branch ran it from 3 days before the planned date until the next one of the same type.</span><div class="grow"></div><span id="planTools"></span><span id="planPeriod" hidden></span></div>
+          <div class="tablewrap freeze"><table class="plan" id="planTbl"></table></div>
+        </div>
+        <div id="volCard" hidden>
+          <div class="dhead"><span class="hint" id="volTitle">Session dates per voluntary activity. Green means the branch reached the expected count.</span><span id="volPeriod" hidden></span><div class="grow"></div><span id="volTools"></span></div>
+          <div class="tablewrap freeze"><table class="sum plan" id="volSum"></table></div>
+        </div>
+        <div id="logCard" hidden>
+          <div class="dhead">
+            <div class="seg" id="logKindF">
+              <button type="button" data-k="" aria-pressed="true">All</button>
+              <button type="button" data-k="sched" aria-pressed="false">Planned</button>
+              <button type="button" data-k="vol" aria-pressed="false">Voluntary</button>
+            </div>
+            <span class="hint" id="mStats"></span>
+            <span id="mChip"></span>
+            <div class="grow"></div>
+            <input type="search" id="mSearch" placeholder="Search branch, activity, agenda" aria-label="Search sessions">
+          </div>
+          <div class="tablewrap scroll"><table id="mTbl"></table></div>
+        </div>
+      </section>
+    </div>
+  </main>
 </div>
 
 <!-- ================= Log a session ================= -->
@@ -292,13 +437,13 @@
         <span class="lab">Session</span>
         <div class="seg" id="logKind">
           <button type="button" data-k="vol" aria-pressed="true">Voluntary</button>
-          <button type="button" data-k="sched" aria-pressed="false">Scheduled</button>
+          <button type="button" data-k="sched" aria-pressed="false">Planned</button>
         </div>
       </div>
       <div class="fld"><label for="fDate">Date</label><input type="date" id="fDate"></div>
       <div class="fld"><label for="fBr">Branch</label><select id="fBr"></select></div>
       <div class="fld full">
-        <label for="fType">Session type</label><select id="fType"></select>
+        <label for="fType">Activity</label><select id="fType"></select>
         <span class="hintsm" id="fTypeHint"></span>
       </div>
       <div class="fld"><label for="fTot">Attendees</label><input type="number" id="fTot" min="1" step="1" inputmode="numeric" placeholder="Number attended"></div>
@@ -410,19 +555,27 @@ SS.prototype.setOptions = function (opts) {
 SS.prototype.reset = function () { this.val = ''; this.label(); };
 document.addEventListener('click', () => document.querySelectorAll('.ss.open').forEach(x => x.classList.remove('open')));
 
-/* ---------- Filters ---------- */
-const fCluster = new SS(document.getElementById('fCluster'), 'Cluster', 'All clusters', () => { M.pick = null; refreshBranch(); render(); });
-const fBranch  = new SS(document.getElementById('fBranch'), 'Branch', 'All branches', () => { M.pick = null; render(); });
-const fActFy   = new SS(document.getElementById('fActFy'), 'Financial year', 'All years', () => { M.pick = null; refreshMonths(); render(); });
-const fActQ    = new SS(document.getElementById('fActQ'), 'Quarter', 'All quarters', () => { M.pick = null; refreshMonths(); render(); });
-const fMonth   = new SS(document.getElementById('fMonth'), 'Month', 'All months', () => { M.pick = null; render(); });
 
-document.getElementById('reset').onclick = () => {
-  fCluster.reset(); fBranch.reset(); fActFy.reset(); fActQ.reset(); fMonth.reset();
-  refreshMonths();
-  M.pick = null; M.q = ''; document.getElementById('mSearch').value = '';
+/* =====================================================================
+   LEFT PANE FILTERS
+   ===================================================================== */
+const byId = id => document.getElementById(id);
+const fPeriod  = new SS(byId('fPeriod'), 'Period', 'All time', () => { M.pick = null; render(); });
+const fCluster = new SS(byId('fCluster'), 'Cluster', 'All clusters', () => { M.pick = null; refreshBranch(); render(); });
+const fBranch  = new SS(byId('fBranch'), 'Branch', 'All branches', () => { M.pick = null; render(); });
+const fAct     = new SS(byId('fAct'), 'Activity', 'All activities', () => { M.pick = null; render(); });
+
+byId('reset').onclick = () => {
+  fCluster.reset(); fBranch.reset(); fAct.reset();
+  fPeriod.val = defaultPeriod(); fPeriod.label();
+  M.pick = null; M.q = ''; byId('mSearch').value = '';
   refreshCluster(); refreshBranch(); render();
 };
+/* Mobile: filters open as a drawer */
+const side = byId('side'), scrim = byId('scrim');
+const drawer = open => { side.classList.toggle('open', open); scrim.classList.toggle('open', open); };
+byId('filtersBtn').onclick = () => drawer(!side.classList.contains('open'));
+scrim.onclick = () => drawer(false);
 
 /* Cluster / branch lists come from the Mapping sheet (falls back to the session data) */
 const mapRows = () => MAP && MAP.length ? MAP : (ACT || []);
@@ -433,7 +586,70 @@ function refreshBranch() {
   const rows = fCluster.val ? mapRows().filter(r => r.cluster === fCluster.val) : mapRows();
   fBranch.setOptions([...new Set(rows.map(r => r.branch))].filter(Boolean).sort());
 }
-function render() { renderActivities(); }
+function refreshActs() {
+  fAct.setOptions([...new Set((ACT || []).map(r => r._act))].filter(Boolean).sort());
+}
+
+/* =====================================================================
+   PERIOD  (month, quarter or financial year; compared with the period before)
+   ===================================================================== */
+const FULL_MON = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const Q_RANGE = { Q1: 'Apr–Jun', Q2: 'Jul–Sep', Q3: 'Oct–Dec', Q4: 'Jan–Mar' };
+const pad2 = n => String(n).padStart(2, '0');
+const isoOf = (y, m, d) => y + '-' + pad2(m) + '-' + pad2(d);
+const lastDay = (y, m) => new Date(Date.UTC(y, m, 0)).getUTCDate();
+const isoFromN = n => new Date(n * 864e5).toISOString().slice(0, 10);
+function monthsSpan(y, m, n) {
+  const e = new Date(Date.UTC(y, m - 1 + n - 1, 1)), ey = e.getUTCFullYear(), em = e.getUTCMonth() + 1;
+  return { start: isoOf(y, m, 1), end: isoOf(ey, em, lastDay(ey, em)) };
+}
+function periodOf(v) {
+  if (!v) return { key: '', start: '0000-01-01', end: '9999-12-31', label: 'All time', short: 'all time', prev: null };
+  const t = v[0], k = v.slice(2);
+  if (t === 'm') {
+    const y = +k.slice(0, 4), m = +k.slice(5, 7), py = m === 1 ? y - 1 : y, pm = m === 1 ? 12 : m - 1;
+    return Object.assign(monthsSpan(y, m, 1), { key: v, label: FULL_MON[m - 1] + ' ' + y, short: MON[m - 1] + ' ' + y,
+      prev: Object.assign(monthsSpan(py, pm, 1), { label: MON[pm - 1] + ' ' + py }) });
+  }
+  if (t === 'q') {
+    const fy = +k.slice(2, 4), q = +k.slice(-1);
+    const span = (f, n) => monthsSpan(2000 + f - 1 + (n === 4 ? 1 : 0), n === 4 ? 1 : 4 + 3 * (n - 1), 3);
+    const pf = q === 1 ? fy - 1 : fy, pq = q === 1 ? 4 : q - 1;
+    return Object.assign(span(fy, q), { key: v, label: 'Q' + q + ' FY' + pad2(fy) + ' (' + Q_RANGE['Q' + q] + ')', short: 'Q' + q + ' FY' + pad2(fy),
+      prev: Object.assign(span(pf, pq), { label: 'Q' + pq + ' FY' + pad2(pf) }) });
+  }
+  const fy = +k.slice(2), span = f => monthsSpan(2000 + f - 1, 4, 12);
+  return Object.assign(span(fy), { key: v, label: 'FY' + pad2(fy) + ' (Apr ' + (2000 + fy - 1) + ' to Mar ' + (2000 + fy) + ')', short: 'FY' + pad2(fy),
+    prev: Object.assign(span(fy - 1), { label: 'FY' + pad2(fy - 1) }) });
+}
+/* While a period is still running, compare with the same number of days into the previous one */
+function compareRange(P) {
+  if (!P.prev) return null;
+  const today = isoLocal(new Date());
+  if (today >= P.start && today <= P.end) {
+    const end = Math.min(dnum(P.prev.end), dnum(P.prev.start) + (dnum(today) - dnum(P.start)));
+    return { start: P.prev.start, end: isoFromN(end), label: 'the same point in ' + P.prev.label };
+  }
+  return { start: P.prev.start, end: P.prev.end, label: P.prev.label };
+}
+const curMonth = () => isoLocal(new Date()).slice(0, 7);
+const defaultPeriod = () => 'm:' + curMonth();
+function refreshPeriods() {
+  const cur = curMonth();
+  const ms = [...new Set((ACT || []).map(monthKey).filter(k => k && k <= cur))];
+  if (!ms.includes(cur)) ms.push(cur);
+  ms.sort().reverse();
+  const qs = [], ys = [];
+  ms.forEach(k => {
+    const r = { date: k + '-01' }, fy = fyOf(r), q = qOf(r);
+    if (!qs.some(x => x.v === 'q:' + fy + '-' + q)) qs.push({ v: 'q:' + fy + '-' + q, t: q + ' ' + fy + ' (' + Q_RANGE[q] + ')' });
+    if (!ys.some(x => x.v === 'y:' + fy)) ys.push({ v: 'y:' + fy, t: fy + ', full year' });
+  });
+  fPeriod.setOptions(ms.map(k => ({ v: 'm:' + k, t: FULL_MON[+k.slice(5, 7) - 1] + ' ' + k.slice(0, 4) })).concat(qs, ys));
+}
+let PER = periodOf('');
+
+function periodText() { return PER.key ? PER.short : ''; }
 
 /* =====================================================================
    API (Apps Script web app). text/plain avoids the browser's pre-flight check.
@@ -509,57 +725,10 @@ function toast(msg) {
 }
 
 /* =====================================================================
-   DATA LOAD (one call: sessions + mapping + plan + who is signed in)
-   ===================================================================== */
-let LOADING = false;
-async function loadAll() {
-  if (LOADING) return;
-  LOADING = true;
-  const btn = document.getElementById('refreshBtn');
-  btn.disabled = true; btn.textContent = 'Refreshing…';
-  try {
-    const d = await api('bootstrap');
-    ME = d.me; LIM = (ME && ME.limits) || null;
-    $('meName').textContent = ME.name || ME.email; $('meName').title = ME.email + ' · ' + ME.role;
-    $('logBtn').hidden = !ME.canLog;
-    const cn = $('conn'); cn.textContent = 'Sheet connected'; cn.className = 'badge ok';
-
-    MAP = d.mapping || []; MAP_ERR = d.mapErr || '';
-    if (d.actErr) { ACT_ERR = d.actErr; ACT = null; } else { ACT_ERR = ''; ACT = d.activities || []; }
-    if (d.planErr) { PLAN_ERR = d.planErr; PLAN = null; } else { PLAN_ERR = ''; setPlan(d.plan); }
-    applyMapping();
-    if (ACT) {
-      fActFy.setOptions([...new Set(ACT.map(fyOf))].filter(Boolean).sort().reverse());
-      fActQ.setOptions(['Q1', 'Q2', 'Q3', 'Q4'].map(q => ({ v: q, t: Q_LABEL[q] })));
-      refreshMonths();
-    }
-    refreshCluster(); refreshBranch(); render();
-    document.getElementById('upd').textContent = 'Updated ' + new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
-  } catch (e) {
-    if (e.auth) return;
-    const cn = $('conn'); cn.textContent = 'Not connected'; cn.className = 'badge bad'; cn.title = e.message;
-    if (ACT) toast(e.message); else { ACT_ERR = e.message; render(); }
-  } finally {
-    LOADING = false; btn.disabled = false; btn.textContent = 'Refresh';
-  }
-}
-function setPlan(data) {
-  data = Array.isArray(data) ? { plan: data, vol: [] } : (data || { plan: [], vol: [] });
-  VOL_T = (data.vol || []).map(v => ({ activity: v.activity, freq: v.freq, n: normT(v.activity) }));
-  PLAN = (data.plan || []).filter(p => p.date && p.activity)
-    .map(p => Object.assign(p, { n: normT(p.activity) }))
-    .sort((a, b) => a.date.localeCompare(b.date));
-}
-document.getElementById('refreshBtn').onclick = loadAll;
-setInterval(() => {
-  if (!document.hidden && !UP.busy && PASS.token && !$('main').hidden) loadAll();
-}, CONFIG.AUTO_REFRESH_MIN * 60e3);
-
-/* =====================================================================
    MONTHLY ACTIVITIES
    ===================================================================== */
 let ACT = null, ACT_ERR = '';
-const M = { view: 'sched', pick: null, q: '', sortK: 'date', sortDir: -1, rows: [] };
+const M = { kind: '', pick: null, q: '', sortK: 'date', sortDir: -1, rows: [] };
 const isSched = r => r.kind !== 'vol';
 const numOf = v => { const x = parseFloat(String(v == null ? '' : v).replace(/[^0-9.\-]/g, '')); return isNaN(x) ? null : x; };
 const sumDim = () => (fCluster.val || fBranch.val) ? 'branch' : 'cluster';
@@ -569,12 +738,6 @@ const monthKey = r => r.date ? r.date.slice(0, 7) : '';
 const fyOf = r => { if (!r.date) return ''; const y = +r.date.slice(0, 4), m = +r.date.slice(5, 7); return 'FY' + String(m >= 4 ? y + 1 : y).slice(-2); };
 const qOf = r => { if (!r.date) return ''; const m = +r.date.slice(5, 7); return 'Q' + (m >= 4 ? Math.floor((m - 4) / 3) + 1 : 4); };
 const Q_LABEL = { Q1: 'Q1 (Apr–Jun)', Q2: 'Q2 (Jul–Sep)', Q3: 'Q3 (Oct–Dec)', Q4: 'Q4 (Jan–Mar)' };
-function refreshMonths() {
-  if (!ACT) return;
-  const rows = ACT.filter(r => (!fActFy.val || fyOf(r) === fActFy.val) && (!fActQ.val || qOf(r) === fActQ.val));
-  const ks = [...new Set(rows.map(monthKey))].filter(Boolean).sort().reverse();
-  fMonth.setOptions(ks.map(k => ({ v: k, t: monthLabel(k) })));
-}
 const monthLabel = k => k ? MON[+k.slice(5, 7) - 1] + ' ' + k.slice(0, 4) : 'No date';
 const fmtDate = r => { if (!r.date) return esc(r.dateText || '—'); const p = r.date.split('-'); return +p[2] + ' ' + MON[+p[1] - 1] + ' ' + p[0]; };
 const isUrl = v => /^https?:\/\//i.test(String(v || '').trim());
@@ -592,50 +755,6 @@ function applyMapping() {
   MAP.forEach(x => { m[keyB(x.branch)] = x; });
   ACT.forEach(r => { const x = m[keyB(r.branch)]; if (x) { r.branch = x.branch; r.cluster = x.cluster; } });
 }
-
-const mSearch = document.getElementById('mSearch');
-mSearch.oninput = () => { M.q = mSearch.value.toLowerCase(); drawActTable(); };
-
-function renderActivities() {
-  const st = document.getElementById('actState'), body = document.getElementById('actBody');
-  if (ACT_ERR || !ACT) {
-    st.hidden = false; body.hidden = true;
-    st.className = 'msg' + (ACT_ERR ? ' err' : '');
-    st.textContent = ACT_ERR || 'Loading activities…';
-    return;
-  }
-  st.hidden = true; body.hidden = false;
-  const mw = document.getElementById('mapWarn');
-  mw.hidden = !MAP_ERR;
-  mw.textContent = MAP_ERR ? 'Mapping sheet could not be read, using clusters from the activity data instead. ' + MAP_ERR : '';
-  M.rows = ACT.filter(r =>
-    (!fCluster.val || r.cluster === fCluster.val) &&
-    (!fBranch.val || r.branch === fBranch.val) &&
-    (!fActFy.val || fyOf(r) === fActFy.val) &&
-    (!fActQ.val || qOf(r) === fActQ.val) &&
-    (!fMonth.val || monthKey(r) === fMonth.val));
-  const vol = M.view === 'vol';
-  document.getElementById('volCard').hidden = !vol;
-  document.getElementById('planCard').hidden = vol;
-  document.getElementById('mDetTitle').textContent = vol ? 'Voluntary session details' : 'Scheduled session details';
-  if (M.pick && (!vol || !M.rows.some(r => !isSched(r) && pickMatch(r)))) M.pick = null;
-  MATCH = matchAll();
-  if (vol) drawVolSummary(); else drawPlan();
-  drawActTable();
-}
-
-const pickMatch = r => !M.pick || ((r[M.pick.dim] || '—') === M.pick.val && (!M.pick.type || (isSched(r) ? typeOf(r) : (VOL_COL.get(r) || volType(r))) === M.pick.type));
-
-document.querySelectorAll('.tabs .tab').forEach(b => b.onclick = () => {
-  M.view = b.dataset.v; M.pick = null;
-  document.querySelectorAll('.tabs .tab').forEach(x => x.setAttribute('aria-selected', x === b));
-  render();
-});
-document.querySelector('.tabs').onkeydown = e => {
-  if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
-  const next = [...document.querySelectorAll('.tabs .tab')].find(x => x.getAttribute('aria-selected') !== 'true');
-  next.click(); next.focus();
-};
 
 /* Voluntary activities + expected frequency per month (Activity sheet, kept separate from the schedule) */
 let VOL_T = [];
@@ -673,7 +792,6 @@ function drawVolSummary() {
   rows.forEach(r => { if (r.branch) names.add(r.branch); });
   const clusterOf = b => bc[b] || (rows.find(r => r.branch === b) || {}).cluster || '—';
   const months = periodMonths(), nm = months.length;
-  document.getElementById('volTitle').textContent = 'Voluntary sessions';
   document.getElementById('volPeriod').textContent = periodText() ||
     (nm ? (nm === 1 ? monthLabel(months[0]) : monthLabel(months[0]) + ' – ' + monthLabel(months[nm - 1])) : '');
 
@@ -801,97 +919,10 @@ function drawVolSummary() {
       e.stopPropagation();
       const p = { dim: td.dataset.d, val: td.dataset.n, type: td.dataset.t || null };
       M.pick = (M.pick && M.pick.dim === p.dim && M.pick.val === p.val && M.pick.type === p.type) ? null : p;
-      drawVolSummary(); drawActTable();
+      if (M.pick) showDrill('log'); else drawVolSummary();
     };
     td.onclick = go;
     td.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(e); } };
-  });
-}
-
-function periodText() {
-  return fMonth.val ? monthLabel(fMonth.val) : [fActQ.val, fActFy.val].filter(Boolean).join(' ');
-}
-
-const ACT_COLS = [
-  { k: 'date', t: 'Date', l: true, nw: true },
-  { k: 'cluster', t: 'Cluster', l: true },
-  { k: 'branch', t: 'Branch', l: true },
-  { k: 'type', t: 'Session type', l: true },
-  { k: 'intended', t: 'Intended partners attended' },
-  { k: 'invited', t: 'To be invited' },
-  { k: 'attendees', t: 'Total attended' },
-  { k: 'ipct', t: 'Intended %', tip: 'Intended partners attended ÷ to be invited' },
-  { k: 'sheet', t: 'Attendance sheet' },
-  { k: 'pic', t: 'Picture' },
-  { k: 'agenda', t: 'Agenda', l: true }
-];
-const numCell = v => v ? '<td>' + fmtInt(v) + '</td>' : '<td class="na">—</td>';
-const intendedPct = r => { const i = numOf(r.intended); return i === null || !r.invited ? null : i / r.invited * 100; };
-function actSortVal(r, k) {
-  if (k === 'ipct') { const p = intendedPct(r); return p === null ? -1 : p; }
-  if (k === 'intended') { const i = numOf(r.intended); return i === null ? -1 : i; }
-  if (k === 'sheet') return uploaded(r.sheet, r.sheetUrl) ? 1 : 0;
-  if (k === 'pic') return uploaded(r.pic, r.picUrl) ? 1 : 0;
-  if (k === 'date') return r.date || '';
-  if (k === 'type') return typeOf(r);
-  return r[k];
-}
-function statusCell(text, url) {
-  if (!url && isUrl(text)) url = String(text).trim();
-  if (!uploaded(text, url)) return '<td><span class="st no">✗ Missing</span></td>';
-  if (url && isUrl(url)) return '<td><a class="st ok" href="' + esc(url) + '" target="_blank" rel="noopener">✓ View</a></td>';
-  return '<td><span class="st ok" title="' + esc(text) + '">✓ Yes</span></td>';
-}
-
-function drawActTable() {
-  const q = M.q;
-  const rows = M.rows
-    .filter(r => (M.view === 'sched') === isSched(r))
-    .filter(pickMatch)
-    .filter(r => !q || [r.branch, r.cluster, r.type, r.agenda, r.dateText].join(' ').toLowerCase().includes(q))
-    .sort((a, b) => {
-      const cmp = k => { const x = actSortVal(a, k), y = actSortVal(b, k); return typeof x === 'string' ? String(x).localeCompare(String(y)) : x - y; };
-      return cmp(M.sortK) * M.sortDir ||
-        (M.sortK !== 'date' ? -cmp('date') : 0) ||
-        (M.sortK !== 'branch' ? cmp('branch') : 0);
-    });
-
-  document.getElementById('mStats').innerHTML = '<span><b>' + rows.length + '</b> session' + (rows.length === 1 ? '' : 's') + '</span>';
-  const chip = document.getElementById('mChip');
-  chip.innerHTML = M.pick ? '<button type="button" class="chip" title="Clear this filter">' +
-    esc(M.pick.val + (M.pick.type ? ', ' + M.pick.type : '')) + ' ✕</button>' : '';
-  if (M.pick) chip.querySelector('button').onclick = () => { M.pick = null; drawVolSummary(); drawActTable(); };
-
-  let h = '<thead><tr>' + ACT_COLS.map(c => {
-    const s = M.sortK === c.k;
-    return '<th data-k="' + c.k + '" tabindex="0" class="' + (c.l ? 'l ' : '') + (c.nw ? 'nw ' : '') + (s ? 'sorted' : '') + '"' +
-      (c.tip ? ' title="' + c.tip + '"' : '') + (s ? ' aria-sort="' + (M.sortDir > 0 ? 'ascending' : 'descending') + '"' : '') + '>' +
-      c.t + ' <span class="arr">' + (s ? (M.sortDir > 0 ? '▲' : '▼') : '') + '</span></th>';
-  }).join('') + '</tr></thead><tbody>';
-  if (!rows.length) h += '<tr><td class="msg" colspan="' + ACT_COLS.length + '">No sessions match this selection.</td></tr>';
-  rows.forEach(r => {
-    const p = intendedPct(r), iv = numOf(r.intended);
-    h += '<tr>' +
-      '<td class="l nw">' + fmtDate(r) + '</td>' +
-      '<td class="l">' + esc(r.cluster || '—') + '</td>' +
-      '<td class="l">' + esc(r.branch || '—') + '</td>' +
-      '<td class="l">' + esc(typeOf(r)) + '</td>' +
-      numCell(iv) + numCell(r.invited) + numCell(r.attendees) +
-      (p === null ? '<td class="na">—</td>' : '<td class="att ' + attCls(p) + '">' + fmt1(p) + '%</td>') +
-      statusCell(r.sheet, r.sheetUrl) + statusCell(r.pic, r.picUrl) +
-      '<td class="agenda" title="' + esc(r.agenda) + '">' + esc(r.agenda || '—') + '</td></tr>';
-  });
-  const tbl = document.getElementById('mTbl');
-  tbl.innerHTML = h + '</tbody>';
-  tbl.querySelectorAll('th[data-k]').forEach(th => {
-    const go = () => {
-      const k = th.dataset.k;
-      if (M.sortK === k) M.sortDir *= -1;
-      else { M.sortK = k; M.sortDir = ['cluster', 'branch', 'type', 'agenda'].includes(k) ? 1 : -1; }
-      drawActTable();
-    };
-    th.onclick = go;
-    th.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } };
   });
 }
 
@@ -912,7 +943,7 @@ function typeScore(sn, pn) {
   if (!/\d$/.test(pn) && sn.startsWith(pn)) return 1;
   return 0;
 }
-const inPeriod = r => (!fActFy.val || fyOf(r) === fActFy.val) && (!fActQ.val || qOf(r) === fActQ.val) && (!fMonth.val || monthKey(r) === fMonth.val);
+const inPeriod = r => !!r.date && r.date >= PER.start && r.date <= PER.end;
 
 const branchCluster = () => {
   const m = {};
@@ -971,14 +1002,14 @@ const PLAN_OPEN = new Set();
 const PLAN_SORT = { k: 'comp', dir: 1 };
 const compTd = p => {
   if (p === null) return '<td class="na">—</td>';
-  const c = attCls(p), col = c === 'hi' ? '#0f6b5c' : c === 'mid' ? '#a06d0c' : '#b3402f';
+  const c = attCls(p), col = c === 'hi' ? '#2f6b4f' : c === 'mid' ? '#a5680f' : '#a6402a';
   return '<td class="comp"><span class="cbar"><i style="width:' + Math.round(p) + '%;background:' + col + '"></i></span>' +
          '<span class="att ' + c + '">' + Math.round(p) + '%</span></td>';
 };
 
 function drawPlan() {
   const tbl = document.getElementById('planTbl'), tools = document.getElementById('planTools');
-  document.getElementById('planPeriod').textContent = (fMonth.val || fActFy.val || fActQ.val) ? periodText() : '';
+
   tools.innerHTML = '';
   if (PLAN_ERR) { tbl.innerHTML = '<tr><td class="msg err">' + esc(PLAN_ERR) + '</td></tr>'; return; }
   if (!PLAN) { tbl.innerHTML = '<tr><td class="msg">Loading the plan…</td></tr>'; return; }
@@ -1069,6 +1100,510 @@ function drawPlan() {
     tr.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } };
   });
 }
+
+
+/* =====================================================================
+   OVERVIEW: story, KPIs, trend, what stands out, activity mix, scorecard
+   ===================================================================== */
+const RULES = { ATTENTION_COMP: 60, WATCH_COMP: 80, ATTENTION_CAD: 50, WATCH_CAD: 80, QUIET_DAYS: 30 };
+const inScope = r => (!fCluster.val || r.cluster === fCluster.val) && (!fBranch.val || r.branch === fBranch.val);
+const actOk = r => !fAct.val || r._act === fAct.val;
+const inRange = (r, R) => !!r.date && r.date >= R.start && r.date <= R.end;
+const evOk = r => uploaded(r.sheet, r.sheetUrl) && uploaded(r.pic, r.picUrl);
+const plural = (n, w, ws) => fmtInt(n) + ' ' + (n === 1 ? w : (ws || w + 's'));
+const listNames = (a, max) => a.length <= max ? a.slice(0, -1).join(', ') + (a.length > 1 ? ' and ' : '') + a[a.length - 1]
+  : a.slice(0, max).join(', ') + ' and ' + (a.length - max) + ' more';
+const tone = p => p === null ? '' : p >= RULES.WATCH_COMP ? 'good' : p >= RULES.ATTENTION_COMP ? 'warn' : 'bad';
+
+/* Planned activity name for a session ("Launchpad" stays generic if it could be either Launchpad-1 or -2) */
+function planName(r) {
+  const sn = normT(r.type), names = [...new Set((PLAN || []).map(p => p.activity))];
+  const ex = names.find(n => normT(n) === sn);
+  if (ex) return ex;
+  const part = names.filter(n => typeScore(sn, normT(n)) > 0);
+  return part.length === 1 ? part[0] : typeOf(r);
+}
+const tagRows = () => (ACT || []).forEach(r => { r._act = isSched(r) ? planName(r) : volType(r); });
+
+/* Share of planned sessions held, for sessions due within the range */
+function compliance(R, branches) {
+  if (!PLAN || PLAN_ERR || !branches.length) return null;
+  const idx = [];
+  PLAN.forEach((p, i) => { if (p.date >= R.start && p.date <= R.end && dnum(p.date) <= TODAY && (!fAct.val || p.activity === fAct.val)) idx.push(i); });
+  if (!idx.length) return null;
+  let due = 0, done = 0;
+  branches.forEach(b => { const res = MATCH.byBranch[b]; if (res) idx.forEach(i => { due++; if (res[i].st !== 'missed') done++; }); });
+  return due ? { due: due, done: done, pct: done / due * 100 } : null;
+}
+/* Voluntary sessions held against the expected monthly frequency (extra sessions in one month don't cover another) */
+function cadence(R, branches, rows) {
+  const acts = VOL_T.filter(v => v.freq && (!fAct.val || v.activity === fAct.val));
+  if (!acts.length || !branches.length) return null;
+  const first = (ACT || []).filter(r => !isSched(r)).map(monthKey).filter(Boolean).sort()[0];
+  if (!first) return null;
+  let k = R.start.slice(0, 7) < first ? first : R.start.slice(0, 7);
+  const last = R.end.slice(0, 7) < curMonth() ? R.end.slice(0, 7) : curMonth(), months = [];
+  while (k <= last) { months.push(k); let y = +k.slice(0, 4), m = +k.slice(5, 7) + 1; if (m > 12) { m = 1; y++; } k = y + '-' + pad2(m); }
+  if (!months.length) return null;
+  const set = new Set(branches), cnt = {};
+  rows.forEach(r => {
+    if (isSched(r) || !set.has(r.branch) || !inRange(r, R)) return;
+    const key = r.branch + '|' + r._act + '|' + monthKey(r); cnt[key] = (cnt[key] || 0) + 1;
+  });
+  let exp = 0, got = 0; const per = {};
+  branches.forEach(b => {
+    let e = 0, g = 0;
+    acts.forEach(v => months.forEach(mk => { e += v.freq; g += Math.min(cnt[b + '|' + v.activity + '|' + mk] || 0, v.freq); }));
+    per[b] = e ? g / e * 100 : null; exp += e; got += g;
+  });
+  return exp ? { pct: got / exp * 100, per: per } : null;
+}
+
+function deltaText(cur, prev, mode, label) {
+  if (prev === null || prev === undefined || cur === null) return '<span class="flat">No comparison</span>';
+  let d, txt;
+  if (mode === 'pts') { d = cur - prev; txt = (d > 0 ? '+' : d < 0 ? '−' : '') + Math.abs(Math.round(d)) + ' pts'; }
+  else { if (!prev) return cur ? '<span class="flat">New vs ' + esc(label) + '</span>' : '<span class="flat">No change</span>';
+         d = (cur - prev) / prev * 100; txt = (d > 0 ? '+' : d < 0 ? '−' : '') + Math.abs(Math.round(d)) + '%'; }
+  const cls = Math.abs(d) < 0.5 ? 'flat' : d > 0 ? 'pos' : 'neg';
+  return '<span class="' + cls + '">' + txt + '</span> <span class="flat">vs ' + esc(label) + '</span>';
+}
+
+function scopeText() {
+  if (fBranch.val) return fBranch.val + ' branch';
+  if (fCluster.val) return fCluster.val + ' cluster';
+  return ME && ME.role !== 'Admin' && ME.role !== 'Viewer' ? 'Your branches' : 'All branches';
+}
+
+function drawOverview() {
+  const all = (ACT || []).filter(inScope);
+  const rowsA = all.filter(actOk);
+  const cur = rowsA.filter(r => inRange(r, PER));
+  const C = compareRange(PER);
+  const prev = C ? rowsA.filter(r => inRange(r, C)) : null;
+  const branches = scopeBranches();
+
+  byId('scopeLine').textContent = scopeText() + (fAct.val ? ', ' + fAct.val : '');
+  byId('periodTitle').textContent = PER.label;
+
+  /* ---- KPIs ---- */
+  const att = rs => rs.reduce((t, r) => t + (r.attendees || 0), 0);
+  const nP = cur.filter(isSched).length, nV = cur.length - nP;
+  const comp = compliance(PER, branches), compPrev = C ? compliance(C, branches) : null;
+  const cad = cadence(PER, branches, all), cadPrev = C ? cadence(C, branches, all) : null;
+  const evPct = cur.length ? cur.filter(evOk).length / cur.length * 100 : null;
+  const kpi = (l, v, d, s) => '<div class="kpi"><div class="kl">' + l + '</div><div class="kv">' + v + '</div><div class="kd">' + d + '</div>' + (s ? '<div class="ks">' + s + '</div>' : '') + '</div>';
+  const pctV = x => x === null ? '—' : Math.round(x) + '<small>%</small>';
+  byId('kpis').innerHTML =
+    kpi('Sessions held', fmtInt(cur.length), deltaText(cur.length, prev ? prev.length : null, 'rel', C && C.label), nP + ' planned, ' + nV + ' voluntary') +
+    kpi('Attendees reached', fmtInt(att(cur)), deltaText(att(cur), prev ? att(prev) : null, 'rel', C && C.label),
+        cur.length ? Math.round(att(cur) / cur.length) + ' per session on average' : '') +
+    kpi('Planned sessions held on schedule', pctV(comp && comp.pct), comp ? deltaText(comp.pct, compPrev && compPrev.pct, 'pts', C && C.label) : '<span class="flat">' + (fAct.val ? 'Not a planned activity' : 'Nothing due yet') + '</span>',
+        comp ? comp.done + ' of ' + comp.due + ' due' : '') +
+    kpi('Voluntary activity vs expected', pctV(cad && cad.pct), cad ? deltaText(cad.pct, cadPrev && cadPrev.pct, 'pts', C && C.label) : '<span class="flat">' + (fAct.val ? 'No monthly target' : 'No target set') + '</span>',
+        evPct === null ? '' : Math.round(evPct) + '% of sessions have attendance and photos');
+
+  /* ---- Story ---- */
+  const where = fBranch.val ? fBranch.val : fCluster.val ? 'The ' + fCluster.val + ' cluster' : branches.length === 1 ? branches[0] : 'Branches';
+  const what = fAct.val ? fAct.val + ' sessions' : 'sessions';
+  let lead;
+  if (!cur.length) lead = 'No ' + what + ' have been logged for ' + scopeText().toLowerCase() + ' in ' + PER.short + ' yet.';
+  else {
+    lead = where + ' held <b>' + plural(cur.length, fAct.val ? fAct.val + ' session' : 'session') + '</b> ' + (PER.key ? 'in ' + PER.short : 'so far') +
+      ', reaching <b>' + plural(att(cur), 'attendee') + '</b>.';
+    if (prev && prev.length) {
+      const d = Math.round((cur.length - prev.length) / prev.length * 100);
+      lead += d === 0 ? ' That matches ' + C.label + '.' : ' That is ' + Math.abs(d) + '% ' + (d > 0 ? 'more' : 'fewer') + ' than ' + C.label + '.';
+    }
+  }
+  byId('lead').innerHTML = lead;
+  const sub = [];
+  if (comp) sub.push(Math.round(comp.pct) + '% of planned sessions due so far were held on schedule');
+  if (cad) sub.push('voluntary activity is at ' + Math.round(cad.pct) + '% of the expected monthly cadence');
+  byId('leadSub').textContent = sub.length ? sub.join(', and ').replace(/^./, c => c.toUpperCase()) + '.' : '';
+
+  drawNotes(cur, prev, C, branches, all);
+  drawTrend(rowsA);
+  drawMix(cur, prev, C);
+  drawScore(cur, all, branches);
+}
+
+/* ---- What stands out ---- */
+function drawNotes(cur, prev, C, branches, all) {
+  const out = [];
+  /* 1. coverage */
+  const held = new Set(cur.map(r => r.branch)), none = branches.filter(b => !held.has(b));
+  if (branches.length > 1) {
+    if (!none.length) out.push(['good', 'Every branch in view held at least one session.']);
+    else out.push([none.length / branches.length > .3 ? 'bad' : 'warn',
+      plural(none.length, 'branch', 'branches') + ' of ' + branches.length + ' held no session: <span>' + esc(listNames(none, 4)) + '</span>.']);
+  } else if (branches.length === 1 && !held.size) out.push(['bad', esc(branches[0]) + ' has not held a session in this period.']);
+  /* 2. weakest group on plan compliance */
+  const groups = fCluster.val || fBranch.val ? branches.map(b => [b, [b]])
+    : Object.entries(branches.reduce((g, b) => { const c = branchCluster()[b] || '—'; (g[c] = g[c] || []).push(b); return g; }, {}));
+  const comps = groups.map(([n, bs]) => [n, compliance(PER, bs)]).filter(x => x[1]);
+  if (comps.length > 1) {
+    comps.sort((a, b) => a[1].pct - b[1].pct);
+    const lo = comps[0], hi = comps[comps.length - 1];
+    if (hi[1].pct - lo[1].pct >= 10)
+      out.push([tone(lo[1].pct) || 'warn', esc(lo[0]) + ' has the lowest planned-session compliance at ' + Math.round(lo[1].pct) + '%, against ' + Math.round(hi[1].pct) + '% for ' + esc(hi[0]) + '.']);
+  }
+  /* 2b. one branch in view: name the planned sessions it missed */
+  if (branches.length === 1 && MATCH.byBranch[branches[0]] && PLAN) {
+    const missed = MATCH.byBranch[branches[0]].filter(c => c.st === 'missed' && inRange(c.p, PER) && dnum(c.p.date) <= TODAY && (!fAct.val || c.p.activity === fAct.val))
+      .map(c => c.p.activity + ' (' + shortDate(c.p.date) + ')');
+    if (missed.length) out.push(['bad', 'Planned sessions not held yet: <span>' + esc(listNames(missed, 4)) + '</span>.']);
+  }
+  /* 3. biggest move in the activity mix */
+  if (prev && !fAct.val) {
+    const cnt = rs => rs.filter(r => !isSched(r)).reduce((m, r) => (m[r._act] = (m[r._act] || 0) + 1, m), {});
+    const a = cnt(cur), b = cnt(prev);
+    const moves = [...new Set(Object.keys(a).concat(Object.keys(b)))].map(k => [k, (a[k] || 0) - (b[k] || 0), a[k] || 0, b[k] || 0])
+      .filter(x => x[1]).sort((x, y) => Math.abs(y[1]) - Math.abs(x[1]));
+    if (moves.length) {
+      const m = moves[0];
+      out.push([m[1] > 0 ? 'good' : 'warn', 'Among voluntary activities, ' + esc(m[0]) + (m[1] > 0 ? ' grew' : ' fell') + ' the most: ' + plural(m[2], 'session') + ', against ' + m[3] + ' at ' + esc(C.label.replace(/^the same point in /, 'the same point in ')) + '.']);
+    }
+  }
+  /* 4. quiet branches (no session of any kind for a while) */
+  const lastBy = {}; all.forEach(r => { if (r.date && r.date <= isoLocal(new Date()) && (!lastBy[r.branch] || r.date > lastBy[r.branch])) lastBy[r.branch] = r.date; });
+  const quiet = branches.filter(b => lastBy[b] && TODAY - dnum(lastBy[b]) > RULES.QUIET_DAYS);
+  if (quiet.length) out.push(['warn', plural(quiet.length, 'branch', 'branches') + ' had no session in the last ' + RULES.QUIET_DAYS + ' days: <span>' + esc(listNames(quiet, 3)) + '</span>.']);
+  /* 5. evidence */
+  const missing = cur.filter(r => !evOk(r)).length;
+  if (cur.length) out.push(missing ? ['warn', plural(missing, 'session') + ' ' + (missing === 1 ? 'is' : 'are') + ' missing an attendance sheet or photo.']
+                                   : ['good', 'All sessions have an attendance sheet and photos.']);
+  byId('notes').innerHTML = out.slice(0, 5).map(x => '<li class="' + x[0] + '">' + x[1] + '</li>').join('') ||
+    '<li>Nothing to report for this selection.</li>';
+}
+
+/* ---- Monthly trend (12 months up to the end of the period) ---- */
+let trendChart = null, TREND_M = 'n';
+document.querySelectorAll('#trendMetric button').forEach(b => b.onclick = () => {
+  TREND_M = b.dataset.m;
+  document.querySelectorAll('#trendMetric button').forEach(x => x.setAttribute('aria-pressed', x === b));
+  drawTrend((ACT || []).filter(inScope).filter(actOk));
+});
+function drawTrend(rows) {
+  const end = PER.key && PER.end.slice(0, 7) < curMonth() ? PER.end.slice(0, 7) : curMonth();
+  const first = rows.map(monthKey).filter(Boolean).sort()[0] || end;
+  const months = [];
+  let y = +end.slice(0, 4), m = +end.slice(5, 7);
+  for (let i = 0; i < 12; i++) { const k = y + '-' + pad2(m); months.unshift(k); if (--m < 1) { m = 12; y--; } }
+  while (months.length > 3 && months[0] < first) months.shift();
+  const val = r => TREND_M === 'a' ? (r.attendees || 0) : 1;
+  const P = months.map(() => 0), V = months.map(() => 0);
+  rows.forEach(r => { const i = months.indexOf(monthKey(r)); if (i >= 0) (isSched(r) ? P : V)[i] += val(r); });
+  const inP = months.map(k => !PER.key || (k >= PER.start.slice(0, 7) && k <= PER.end.slice(0, 7)));
+  const fade = (c, on) => on ? c : c + '55';
+  if (trendChart) trendChart.destroy();
+  if (typeof Chart === 'undefined') { byId('trendChart').replaceWith(Object.assign(document.createElement('p'), { className: 'msg', textContent: 'The chart library did not load. Check the internet connection and refresh.' })); return; }
+  Chart.defaults.font.family = "'IBM Plex Sans', system-ui, sans-serif";
+  Chart.defaults.color = '#5f6b76';
+  const totals = {
+    id: 'totals',
+    afterDatasetsDraw(c) {
+      const ctx = c.ctx, meta = c.getDatasetMeta(1);
+      ctx.save(); ctx.font = "500 11px 'IBM Plex Sans', system-ui, sans-serif"; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+      months.forEach((k, i) => { const t = P[i] + V[i], el = meta.data[i]; if (!t || !el) return;
+        ctx.fillStyle = inP[i] ? '#1b232c' : '#8c96a0'; ctx.fillText(fmtInt(t), el.x, el.y - 4); });
+      ctx.restore();
+    }
+  };
+  trendChart = new Chart(byId('trendChart'), {
+    type: 'bar',
+    data: {
+      labels: months.map(k => MON[+k.slice(5, 7) - 1] + (k.slice(5, 7) === '01' || k === months[0] ? ' ’' + k.slice(2, 4) : '')),
+      datasets: [
+        { label: 'Planned', data: P, backgroundColor: months.map((k, i) => fade('#27466e', inP[i])), borderRadius: 2, stack: 's', maxBarThickness: 34 },
+        { label: 'Voluntary', data: V, backgroundColor: months.map((k, i) => fade('#5f8f80', inP[i])), borderRadius: 2, stack: 's', maxBarThickness: 34 }
+      ]
+    },
+    plugins: [totals],
+    options: {
+      responsive: true, maintainAspectRatio: false, layout: { padding: { top: 18 } },
+      interaction: { mode: 'index', intersect: false },
+      scales: { x: { stacked: true, grid: { display: false } },
+                y: { stacked: true, beginAtZero: true, grace: '6%', grid: { color: '#eef0ed' }, border: { display: false }, ticks: { precision: 0, maxTicksLimit: 5 } } },
+      plugins: { legend: { display: false },
+        tooltip: { callbacks: { title: it => { const k = months[it[0].dataIndex]; return FULL_MON[+k.slice(5, 7) - 1] + ' ' + k.slice(0, 4); },
+          label: c => c.dataset.label + ': ' + fmtInt(c.parsed.y) + (TREND_M === 'a' ? ' attendees' : ' sessions') } } }
+    }
+  });
+}
+
+/* ---- Activity mix ---- */
+function drawMix(cur, prev, C) {
+  const g = {};
+  cur.forEach(r => { const x = g[r._act] || (g[r._act] = { n: 0, a: 0, s: 0 }); x.n++; x.a += r.attendees || 0; if (isSched(r)) x.s++; });
+  const pc = {}; (prev || []).forEach(r => { pc[r._act] = (pc[r._act] || 0) + 1; });
+  const list = Object.entries(g).sort((a, b) => b[1].n - a[1].n);
+  const max = Math.max(1, ...list.map(x => x[1].n));
+  const el = byId('mix');
+  if (!list.length) { el.innerHTML = '<p class="msg">No sessions in this selection.</p>'; return; }
+  el.innerHTML = '<div class="mx-head"><span>Activity</span><span></span><span>Sessions</span><span>Attendees</span><span>Change</span></div>' +
+    list.map(([k, x]) => {
+      const planned = x.s >= x.n / 2, d = prev ? x.n - (pc[k] || 0) : null;
+      return '<button type="button" class="mx' + (fAct.val === k ? ' on' : '') + '" data-a="' + esc(k) + '" aria-pressed="' + (fAct.val === k) + '">' +
+        '<span class="nm">' + esc(k) + '<small>' + (planned ? 'Planned' : 'Voluntary') + '</small></span>' +
+        '<span class="bar"><i style="width:' + (x.n / max * 100).toFixed(1) + '%;background:var(' + (planned ? '--plan' : '--vol') + ')"></i></span>' +
+        '<span class="n">' + fmtInt(x.n) + '</span><span class="a">' + fmtInt(x.a) + '</span>' +
+        '<span class="d ' + (d > 0 ? 'pos' : d < 0 ? 'neg' : '') + '">' + (d === null ? '' : d > 0 ? '+' + d : d < 0 ? '−' + Math.abs(d) : '0') + '</span></button>';
+    }).join('');
+  byId('mixHint').textContent = fAct.val ? 'Showing ' + fAct.val + ' only. Select it again to show all activities.' : 'Select an activity to focus the page on it';
+  el.querySelectorAll('.mx').forEach(b => b.onclick = () => {
+    fAct.val = fAct.val === b.dataset.a ? '' : b.dataset.a; fAct.label(); M.pick = null; render();
+  });
+}
+
+/* ---- Branch scorecard ---- */
+const SC = { k: 'status', dir: 1, open: new Set() };
+const STATUS = [
+  { t: 'Needs attention', c: 'bad' }, { t: 'No activity', c: 'idle' }, { t: 'Watch', c: 'warn' }, { t: 'On track', c: 'good' }
+];
+function sparkSvg(vals) {
+  const W = 76, H = 22, max = Math.max(1, ...vals), n = vals.length - 1 || 1;
+  const pts = vals.map((v, i) => (i / n * (W - 4) + 2).toFixed(1) + ',' + (H - 3 - v / max * (H - 6)).toFixed(1));
+  return '<svg class="spark" width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '" aria-hidden="true">' +
+    '<polyline fill="none" stroke="#27466e" stroke-width="1.4" stroke-linejoin="round" points="' + pts.join(' ') + '"/>' +
+    '<circle cx="' + pts[pts.length - 1].split(',')[0] + '" cy="' + pts[pts.length - 1].split(',')[1] + '" r="2.2" fill="#27466e"/></svg>';
+}
+function drawScore(cur, all, branches) {
+  const bc = branchCluster(), today = isoLocal(new Date());
+  const end = PER.key && PER.end.slice(0, 7) < curMonth() ? PER.end.slice(0, 7) : curMonth();
+  const months = []; { let y = +end.slice(0, 4), m = +end.slice(5, 7); for (let i = 0; i < 6; i++) { months.unshift(y + '-' + pad2(m)); if (--m < 1) { m = 12; y--; } } }
+  const allA = all.filter(actOk);
+  const cad = cadence(PER, branches, all);
+  const stat = bs => {
+    const set = new Set(bs), rs = cur.filter(r => set.has(r.branch));
+    const comp = compliance(PER, bs), cd = bs.length === 1 ? (cad && cad.per[bs[0]] !== undefined ? cad.per[bs[0]] : null) : (cadence(PER, bs, all) || {}).pct;
+    let last = ''; allA.forEach(r => { if (set.has(r.branch) && r.date && r.date <= today && r.date > last) last = r.date; });
+    const days = last ? TODAY - dnum(last) : null;
+    const spark = months.map(k => allA.filter(r => set.has(r.branch) && monthKey(r) === k).length);
+    const p = comp ? comp.pct : null, c = cd === undefined ? null : cd;
+    const attention = (p !== null && p < RULES.ATTENTION_COMP) || (c !== null && c < RULES.ATTENTION_CAD) || (days !== null && days > RULES.QUIET_DAYS);
+    const watch = (p !== null && p < RULES.WATCH_COMP) || (c !== null && c < RULES.WATCH_CAD);
+    /* 0 needs attention, 1 no activity, 2 watch, 3 on track */
+    const s = !rs.length ? (p !== null && p < RULES.ATTENTION_COMP ? 0 : 1) : attention ? 0 : watch ? 2 : 3;
+    return { n: rs.length, nP: rs.filter(isSched).length, a: rs.reduce((t, r) => t + (r.attendees || 0), 0), comp: comp, p: p, c: c,
+             ev: rs.length ? rs.filter(evOk).length / rs.length * 100 : null, days: days, spark: spark, s: s };
+  };
+  const meter = v => v === null || v === undefined ? '<span class="na">—</span>'
+    : '<span class="meter ' + tone(v) + '"><span class="tr"><i style="width:' + Math.min(100, Math.round(v)) + '%"></i></span><span>' + Math.round(v) + '%</span></span>';
+  const daysTxt = d => d === null ? '<span class="na">Never</span>' : d === 0 ? 'Today' : d === 1 ? 'Yesterday' : d + ' days ago';
+  const sortV = (x, k) => k === 'name' ? x.name.toLowerCase() : k === 'status' ? x.st.s * 1000 + (x.st.p === null ? 999 : x.st.p) :
+    k === 'days' ? (x.st.days === null ? 1e9 : x.st.days) : (x.st[k] === null || x.st[k] === undefined ? -1 : x.st[k]);
+  const sorter = (a, b) => { const x = sortV(a, SC.k), y = sortV(b, SC.k); return (typeof x === 'string' ? x.localeCompare(y) : x - y) * SC.dir || a.name.localeCompare(b.name); };
+
+  const cols = [['name', 'Branch', 'l'], ['n', 'Sessions'], ['a', 'Attendees'], ['p', 'Planned on schedule'], ['c', 'Voluntary vs expected'],
+                ['ev', 'Evidence complete'], ['days', 'Last session'], ['', '6-month trend'], ['status', 'Status', 'l']];
+  let h = '<thead><tr>' + cols.map(([k, t, cl]) => {
+    const on = SC.k === k;
+    return '<th class="' + (cl || '') + (on ? ' sorted' : '') + '"' + (k ? ' data-sk="' + k + '" tabindex="0"' + (on ? ' aria-sort="' + (SC.dir > 0 ? 'ascending' : 'descending') + '"' : '') : '') + '>' +
+      t + (k ? ' <span class="arr">' + (on ? (SC.dir > 0 ? '▲' : '▼') : '') + '</span>' : '') + '</th>';
+  }).join('') + '</tr></thead><tbody>';
+  const row = (x, child) => {
+    const st = x.st, S = STATUS[st.s];
+    return '<tr' + (child ? ' class="child"' : '') + '><td class="l"><button type="button" class="bn" data-b="' + esc(x.name) + '">' + esc(x.name) + '</button></td>' +
+      '<td>' + fmtInt(st.n) + '<span class="sub">' + st.nP + ' planned, ' + (st.n - st.nP) + ' vol.</span></td>' +
+      '<td>' + fmtInt(st.a) + '</td><td>' + meter(st.p) + (st.comp ? '<span class="sub">' + st.comp.done + ' of ' + st.comp.due + '</span>' : '') + '</td>' +
+      '<td>' + meter(st.c) + '</td><td>' + (st.ev === null ? '<span class="na">—</span>' : Math.round(st.ev) + '%') + '</td>' +
+      '<td>' + daysTxt(st.days) + '</td><td>' + sparkSvg(st.spark) + '</td><td class="l"><span class="chip ' + S.c + '">' + S.t + '</span></td></tr>';
+  };
+  const items = branches.map(b => ({ name: b, st: stat([b]) }));
+  const tools = byId('scTools'); tools.innerHTML = '';
+  if (!items.length) { byId('scTbl').innerHTML = h + '<tr><td class="msg" colspan="9">No branches for this selection.</td></tr></tbody>'; return; }
+  const clusters = [...new Set(branches.map(b => bc[b] || '—'))];
+  if (!fCluster.val && !fBranch.val && clusters.length > 1) {
+    const groups = clusters.map(c => { const bs = branches.filter(b => (bc[b] || '—') === c); return { name: c, bs: bs, st: stat(bs) }; });
+    groups.sort(sorter).forEach(g => {
+      const open = SC.open.has(g.name), kids = items.filter(x => g.bs.includes(x.name)).sort(sorter);
+      const counts = STATUS.map((S, i) => kids.filter(x => x.st.s === i).length);
+      const st = g.st;
+      h += '<tr class="grp" data-c="' + esc(g.name) + '" tabindex="0" aria-expanded="' + open + '"><td class="l"><span class="tog">' + (open ? '▼' : '▶') + '</span>' + esc(g.name) +
+        '<span class="sub">' + plural(g.bs.length, 'branch', 'branches') + '</span></td>' +
+        '<td>' + fmtInt(st.n) + '<span class="sub">' + st.nP + ' planned, ' + (st.n - st.nP) + ' vol.</span></td><td>' + fmtInt(st.a) + '</td>' +
+        '<td>' + meter(st.p) + '</td><td>' + meter(st.c) + '</td><td>' + (st.ev === null ? '<span class="na">—</span>' : Math.round(st.ev) + '%') + '</td>' +
+        '<td>' + daysTxt(st.days) + '</td><td>' + sparkSvg(st.spark) + '</td>' +
+        '<td class="l">' + (counts[0] ? '<span class="chip bad">' + counts[0] + ' need attention</span>' : counts[1] ? '<span class="chip idle">' + counts[1] + ' inactive</span>' : '<span class="chip good">All on track</span>') + '</td></tr>';
+      if (open) kids.forEach(x => { h += row(x, true); });
+    });
+    tools.innerHTML = '<button type="button" class="linkbtn inl" data-a="open">Expand all</button><button type="button" class="linkbtn inl" data-a="close">Collapse all</button>';
+    tools.querySelectorAll('button').forEach(b => b.onclick = () => { if (b.dataset.a === 'open') clusters.forEach(c => SC.open.add(c)); else SC.open.clear(); drawScore(cur, all, branches); });
+  } else items.sort(sorter).forEach(x => { h += row(x, false); });
+  const tbl = byId('scTbl');
+  tbl.innerHTML = h + '</tbody>';
+  tbl.querySelectorAll('th[data-sk]').forEach(th => {
+    const go = () => { const k = th.dataset.sk; if (SC.k === k) SC.dir *= -1; else { SC.k = k; SC.dir = k === 'name' || k === 'status' || k === 'days' ? 1 : -1; } drawScore(cur, all, branches); };
+    th.onclick = go; th.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } };
+  });
+  tbl.querySelectorAll('tr.grp').forEach(tr => {
+    const go = () => { const c = tr.dataset.c; SC.open.has(c) ? SC.open.delete(c) : SC.open.add(c); drawScore(cur, all, branches); };
+    tr.onclick = go; tr.onkeydown = e => { if ((e.key === 'Enter' || e.key === ' ') && e.target === tr) { e.preventDefault(); go(); } };
+  });
+  tbl.querySelectorAll('button.bn').forEach(b => b.onclick = e => {
+    e.stopPropagation();
+    const name = b.dataset.b, c = bc[name];
+    if (c && fCluster.opts.includes(c)) { fCluster.val = c; fCluster.label(); refreshBranch(); }
+    fBranch.val = name; fBranch.label(); M.pick = null; render();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+}
+
+/* =====================================================================
+   DRILL-DOWN TABS + SESSION LOG
+   ===================================================================== */
+let DRILL = 'plan';
+function showDrill(d) {
+  DRILL = d;
+  document.querySelectorAll('.drill .tab').forEach(t => t.setAttribute('aria-selected', t.dataset.d === d));
+  byId('planCard').hidden = d !== 'plan'; byId('volCard').hidden = d !== 'vol'; byId('logCard').hidden = d !== 'log';
+  if (d === 'plan') drawPlan(); else if (d === 'vol') drawVolSummary(); else drawActTable();
+}
+document.querySelectorAll('.drill .tab').forEach(t => t.onclick = () => { if (t.dataset.d !== 'log') M.pick = null; showDrill(t.dataset.d); });
+document.querySelector('.drill .tabs').onkeydown = e => {
+  if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+  const ts = [...document.querySelectorAll('.drill .tab')], i = ts.findIndex(t => t.dataset.d === DRILL);
+  const n = ts[(i + (e.key === 'ArrowRight' ? 1 : ts.length - 1)) % ts.length]; n.click(); n.focus();
+};
+document.querySelectorAll('#logKindF button').forEach(b => b.onclick = () => {
+  M.kind = b.dataset.k;
+  document.querySelectorAll('#logKindF button').forEach(x => x.setAttribute('aria-pressed', x === b));
+  drawActTable();
+});
+const mSearch = byId('mSearch');
+mSearch.oninput = () => { M.q = mSearch.value.toLowerCase(); drawActTable(); };
+
+const ACT_COLS = [
+  { k: 'date', t: 'Date', l: true, nw: true },
+  { k: 'branch', t: 'Branch', l: true },
+  { k: 'cluster', t: 'Cluster', l: true },
+  { k: '_act', t: 'Activity', l: true },
+  { k: 'kind', t: 'Type', l: true },
+  { k: 'attendees', t: 'Attendees' },
+  { k: 'sheet', t: 'Attendance sheet' },
+  { k: 'pic', t: 'Photos' },
+  { k: 'agenda', t: 'Agenda', l: true },
+  { k: 'by', t: 'Logged by', l: true }
+];
+function actSortVal(r, k) {
+  if (k === 'sheet') return uploaded(r.sheet, r.sheetUrl) ? 1 : 0;
+  if (k === 'pic') return uploaded(r.pic, r.picUrl) ? 1 : 0;
+  if (k === 'date') return r.date || '';
+  if (k === 'attendees') return r.attendees || 0;
+  return String(r[k] || '').toLowerCase();
+}
+function statusCell(text, url) {
+  if (!url && isUrl(text)) url = String(text).trim();
+  if (!uploaded(text, url)) return '<td><span class="st no">Missing</span></td>';
+  if (url && isUrl(url)) return '<td><a class="st ok" href="' + esc(url) + '" target="_blank" rel="noopener">View</a></td>';
+  return '<td><span class="st ok" title="' + esc(text) + '">Yes</span></td>';
+}
+/* Filter set by clicking a cell in the voluntary matrix */
+const pickMatch = r => !M.pick || ((r[M.pick.dim] || '—') === M.pick.val &&
+  (!M.pick.type || (isSched(r) ? typeOf(r) : (VOL_COL.get(r) || volType(r))) === M.pick.type));
+function drawActTable() {
+  const q = M.q;
+  const rows = M.rows.filter(actOk)
+    .filter(r => !M.kind || r.kind === M.kind || (M.kind === 'sched' && isSched(r)))
+    .filter(pickMatch)
+    .filter(r => !q || [r.branch, r.cluster, r._act, r.type, r.agenda, r.dateText, r.by].join(' ').toLowerCase().includes(q))
+    .sort((a, b) => {
+      const cmp = k => { const x = actSortVal(a, k), y = actSortVal(b, k); return typeof x === 'string' ? x.localeCompare(y) : x - y; };
+      return cmp(M.sortK) * M.sortDir || (M.sortK !== 'date' ? -cmp('date') : 0) || (M.sortK !== 'branch' ? cmp('branch') : 0);
+    });
+  byId('mStats').textContent = plural(rows.length, 'session');
+  const chip = byId('mChip');
+  chip.innerHTML = M.pick ? '<button type="button" class="fchip" title="Clear this filter">' + esc(M.pick.val + (M.pick.type ? ', ' + M.pick.type : '')) + ' ✕</button>' : '';
+  if (M.pick) chip.querySelector('button').onclick = () => { M.pick = null; drawActTable(); };
+  let h = '<thead><tr>' + ACT_COLS.map(c => {
+    const s = M.sortK === c.k;
+    return '<th data-k="' + c.k + '" tabindex="0" class="' + (c.l ? 'l ' : '') + (c.nw ? 'nw ' : '') + (s ? 'sorted' : '') + '"' +
+      (s ? ' aria-sort="' + (M.sortDir > 0 ? 'ascending' : 'descending') + '"' : '') + '>' + c.t + ' <span class="arr">' + (s ? (M.sortDir > 0 ? '▲' : '▼') : '') + '</span></th>';
+  }).join('') + '</tr></thead><tbody>';
+  if (!rows.length) h += '<tr><td class="msg" colspan="' + ACT_COLS.length + '">No sessions match this selection.</td></tr>';
+  rows.forEach(r => {
+    h += '<tr><td class="l nw">' + fmtDate(r) + '</td><td class="l">' + esc(r.branch || '—') + '</td><td class="l">' + esc(r.cluster || '—') + '</td>' +
+      '<td class="l">' + esc(r._act || typeOf(r)) + '</td><td class="l"><span class="kind' + (isSched(r) ? '' : ' vol') + '">' + (isSched(r) ? 'Planned' : 'Voluntary') + '</span></td>' +
+      (r.attendees ? '<td>' + fmtInt(r.attendees) + '</td>' : '<td class="na">—</td>') +
+      statusCell(r.sheet, r.sheetUrl) + statusCell(r.pic, r.picUrl) +
+      '<td class="agenda" title="' + esc(r.agenda) + '">' + esc(r.agenda || '—') + '</td><td class="l">' + esc(r.by ? r.by.split('@')[0] : '—') + '</td></tr>';
+  });
+  const tbl = byId('mTbl');
+  tbl.innerHTML = h + '</tbody>';
+  tbl.querySelectorAll('th[data-k]').forEach(th => {
+    const go = () => { const k = th.dataset.k; if (M.sortK === k) M.sortDir *= -1; else { M.sortK = k; M.sortDir = ['date', 'attendees', 'sheet', 'pic'].includes(k) ? -1 : 1; } drawActTable(); };
+    th.onclick = go; th.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } };
+  });
+}
+
+/* =====================================================================
+   RENDER
+   ===================================================================== */
+function render() {
+  const st = byId('actState'), body = byId('actBody');
+  if (ACT_ERR || !ACT) {
+    st.hidden = false; body.hidden = true;
+    st.className = 'msg' + (ACT_ERR ? ' err' : '');
+    st.textContent = ACT_ERR || 'Loading activities…';
+    return;
+  }
+  st.hidden = true; body.hidden = false;
+  const mw = byId('mapWarn');
+  mw.hidden = !MAP_ERR;
+  mw.textContent = MAP_ERR ? 'The Mapping sheet could not be read, so clusters come from the session data. ' + MAP_ERR : '';
+  PER = periodOf(fPeriod.val);
+  MATCH = matchAll();
+  M.rows = ACT.filter(r => inScope(r) && inPeriod(r));
+  if (M.pick && !M.rows.some(pickMatch)) M.pick = null;
+  drawOverview();
+  showDrill(DRILL);
+}
+
+/* =====================================================================
+   DATA LOAD (one call: sessions + mapping + plan + who is signed in)
+   ===================================================================== */
+let LOADING = false, FIRST_LOAD = true;
+async function loadAll() {
+  if (LOADING) return;
+  LOADING = true;
+  const btn = byId('refreshBtn');
+  btn.disabled = true; btn.textContent = 'Refreshing…';
+  try {
+    const d = await api('bootstrap');
+    ME = d.me; LIM = (ME && ME.limits) || null;
+    byId('meName').textContent = ME.name || ME.email; byId('meName').title = ME.email;
+    byId('meRole').textContent = ME.role;
+    byId('logBtn').hidden = !ME.canLog;
+    const cn = byId('conn'); cn.textContent = 'Sheet connected'; cn.className = 'dot ok'; cn.title = '';
+
+    MAP = d.mapping || []; MAP_ERR = d.mapErr || '';
+    if (d.actErr) { ACT_ERR = d.actErr; ACT = null; } else { ACT_ERR = ''; ACT = d.activities || []; }
+    if (d.planErr) { PLAN_ERR = d.planErr; PLAN = null; } else { PLAN_ERR = ''; setPlan(d.plan); }
+    applyMapping(); tagRows();
+    refreshPeriods(); refreshCluster(); refreshBranch(); refreshActs();
+    if (FIRST_LOAD) { fPeriod.val = defaultPeriod(); fPeriod.label(); FIRST_LOAD = false; }
+    render();
+    byId('upd').textContent = 'Updated ' + new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
+  } catch (e) {
+    if (e.auth) return;
+    const cn = byId('conn'); cn.textContent = 'Not connected'; cn.className = 'dot bad'; cn.title = e.message;
+    if (ACT) toast(e.message); else { ACT_ERR = e.message; render(); }
+  } finally {
+    LOADING = false; btn.disabled = false; btn.textContent = 'Refresh';
+  }
+}
+function setPlan(data) {
+  data = Array.isArray(data) ? { plan: data, vol: [] } : (data || { plan: [], vol: [] });
+  VOL_T = (data.vol || []).map(v => ({ activity: v.activity, freq: v.freq, n: normT(v.activity) }));
+  PLAN = (data.plan || []).filter(p => p.date && p.activity)
+    .map(p => Object.assign(p, { n: normT(p.activity) }))
+    .sort((a, b) => a.date.localeCompare(b.date));
+}
+byId('refreshBtn').onclick = loadAll;
+setInterval(() => {
+  if (!document.hidden && !UP.busy && PASS.token && !byId('main').hidden) loadAll();
+}, CONFIG.AUTO_REFRESH_MIN * 60e3);
 
 /* =====================================================================
    LOG A SESSION  (form → compress in browser → upload file by file → save row)
@@ -1290,7 +1825,7 @@ async function saveSession() {
     UP.busy = false;
     resetLog(); dlg.close();
     toast('Session saved for ' + f.branch + '.');
-    if (M.view !== f.kind) document.querySelector('.tabs .tab[data-v="' + f.kind + '"]').click();
+    M.kind = ''; M.pick = null;
     loadAll();
   } catch (e) {
     if (sid) api('cancel', { sessionId: sid }).catch(() => {});
