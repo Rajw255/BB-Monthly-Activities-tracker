@@ -272,7 +272,7 @@
     <div class="side-foot">
       <div class="who"><b id="meName"></b></div>
       <div class="row"><span class="badge" id="conn">Connecting…</span><button type="button" class="linkbtn" id="signOut">Sign out</button></div>
-      <div class="ver" style="margin:0;text-align:left">Version 5.6</div>
+      <div class="ver" style="margin:0;text-align:left">Version 5.7</div>
     </div>
   </aside>
   <div class="scrim" id="scrim"></div>
@@ -312,7 +312,7 @@
         </div>
         <div class="tablewrap freeze"><table class="plan" id="planTbl"></table></div>
       </div>
-      <div class="card">
+      <div class="card" id="detCard">
         <div class="card-head">
           <h2 class="card-title" id="mDetTitle">Session details</h2>
           <div class="stats" id="mStats"></div>
@@ -670,7 +670,8 @@ function renderActivities() {
   const vol = M.view === 'vol';
   document.getElementById('volCard').hidden = !vol;
   document.getElementById('planCard').hidden = vol;
-  document.getElementById('mDetTitle').textContent = vol ? 'Voluntary session details' : 'Scheduled session details';
+  document.getElementById('mDetTitle').textContent = 'Voluntary session log';
+  document.getElementById('detCard').hidden = !vol;   // scheduled sessions are shown by expanding a branch in Plan vs actual
   if (M.pick && (!vol || !M.rows.some(r => !isSched(r) && pickMatch(r)))) M.pick = null;
   MATCH = matchAll();
   if (vol) drawVolSummary(); else drawPlan();
