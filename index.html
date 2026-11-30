@@ -268,7 +268,7 @@
     <div class="side-foot">
       <div class="who"><b id="meName"></b></div>
       <div class="row"><span class="badge" id="conn">Connecting…</span><button type="button" class="linkbtn" id="signOut">Sign out</button></div>
-      <div class="ver" style="margin:0;text-align:left">Version 5.3</div>
+      <div class="ver" style="margin:0;text-align:left">Version 5.4</div>
     </div>
   </aside>
   <div class="scrim" id="scrim"></div>
@@ -1069,13 +1069,13 @@ function drawPlan() {
   /* the branch's scheduled sessions in this period, in the same format as the session details table */
   const sessRows = b => {
     const rs = M.rows.filter(r => isSched(r) && r.branch === b).sort((x, y) => (y.date || '').localeCompare(x.date || ''));
-    let t = '<table class="mini"><thead><tr><th class="l nw">Date</th><th class="l">Session type</th><th class="l">Counts for</th>' +
+    let t = '<table class="mini"><thead><tr><th class="l nw">Date</th><th class="l">Session type</th>' +
       '<th>Intended partners attended</th><th>To be invited</th><th>Total attended</th><th>Intended %</th>' +
       '<th>Attendance sheet</th><th>Picture</th><th class="l">Agenda</th></tr></thead><tbody>';
-    if (!rs.length) t += '<tr><td class="msg" colspan="10">No scheduled sessions logged for ' + esc(b) + ' in this period.</td></tr>';
+    if (!rs.length) t += '<tr><td class="msg" colspan="9">No scheduled sessions logged for ' + esc(b) + ' in this period.</td></tr>';
     rs.forEach(r => {
       const p = intendedPct(r), iv = numOf(r.intended);
-      t += '<tr><td class="l nw">' + fmtDate(r) + '</td><td class="l">' + esc(typeOf(r)) + '</td><td class="l">' + esc(planText(r)) + '</td>' +
+      t += '<tr><td class="l nw">' + fmtDate(r) + '</td><td class="l">' + esc(typeOf(r)) + '</td>' +
         numCell(iv) + numCell(r.invited) + numCell(r.attendees) +
         (p === null ? '<td class="na">—</td>' : '<td class="att ' + attCls(p) + '">' + fmt1(p) + '%</td>') +
         statusCell(r.sheet, r.sheetUrl) + statusCell(r.pic, r.picUrl) +
