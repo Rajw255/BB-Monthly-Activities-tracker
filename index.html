@@ -130,8 +130,8 @@
   table.sum td.rowname { font-weight:500; cursor:pointer; }
   table.sum td.rowname:hover { text-decoration:underline; }
   .st { display:inline-block; font-size:11px; font-weight:600; padding:1px 8px; border-radius:999px; text-decoration:none; }
-  .st.ok { color:var(--b3); background:var(--b3s); }
-  .st.no { color:var(--down); background:#f8e3df; }
+  .st.ok { color:#3f6f63; background:#eef4f2; font-weight:500; }
+  .st.no { color:#9b5547; background:#f7eeec; font-weight:500; }
   a.st:hover { text-decoration:underline; }
   td.att { font-weight:600; }
   .att.hi { color:var(--up); } .att.mid { color:var(--b1); } .att.lo { color:var(--down); }
@@ -143,9 +143,18 @@
   /* Plan vs actual */
   table.plan th.pc { text-align:center; }
   table.plan td.ps { text-align:center; font-weight:600; white-space:nowrap; }
-  .ps-ontime { color:var(--b3); background:var(--b3s); }
-  .ps-late   { color:var(--b1); background:var(--b1s); }
-  .ps-missed { color:var(--down); background:#f8e3df; }
+  .ps-ontime { color:#3f6f63; background:#f1f6f4; }
+  .ps-late   { color:#8a6d33; background:#f9f5ec; }
+  .ps-missed { color:#9b5547; background:#f9f0ee; }
+  table.plan td.ps { font-weight:500 !important; }
+  table.plan tr.child td.ps-ontime, table.plan tr.brow td.ps-ontime { background:transparent; color:#5a8a7d; }
+  table.plan tr.child td.ps-missed, table.plan tr.brow td.ps-missed { background:transparent; color:#b07a6e; }
+  #volSum td.vn { color:var(--ink); font-weight:500; }
+  #volSum td.vt { font-weight:500; text-align:right; }
+  #volSum td.zero { color:#b5bfbd; font-weight:400; }
+  td.comp .att.hi, td.comp .att.mid, td.comp .att.lo { font-weight:500; }
+  td.comp .att.hi { color:#3f6f63; } td.comp .att.mid { color:#8a6d33; } td.comp .att.lo { color:#9b5547; }
+  .tag:empty { display:none; }
   td.comp { font-weight:600; white-space:nowrap; }
   .cbar { display:inline-block; width:56px; height:6px; background:var(--line2); border-radius:3px; vertical-align:middle; margin-right:6px; overflow:hidden; }
   .cbar i { display:block; height:100%; }
@@ -272,7 +281,7 @@
     <div class="side-foot">
       <div class="who"><b id="meName"></b></div>
       <div class="row"><span class="badge" id="conn">Connecting…</span><button type="button" class="linkbtn" id="signOut">Sign out</button></div>
-      <div class="ver" style="margin:0;text-align:left">Version 5.8</div>
+      <div class="ver" style="margin:0;text-align:left">Version 5.9</div>
     </div>
   </aside>
   <div class="scrim" id="scrim"></div>
@@ -341,6 +350,7 @@
         <label for="fType">Session type</label><select id="fType"></select>
         <span class="hintsm" id="fTypeHint"></span>
       </div>
+      <div class="fld full" id="miscFld" hidden><label for="fMisc">Name of the activity</label><input type="text" id="fMisc" maxlength="60" placeholder="For example: Tea meet, Product webinar"></div>
       <div class="fld"><label for="fTot">Attendees</label><input type="number" id="fTot" min="1" step="1" inputmode="numeric" placeholder="Number attended"></div>
       <div class="fld full"><label for="fAgenda">Agenda</label><textarea id="fAgenda" maxlength="1000" placeholder="What was covered"></textarea></div>
       <div class="fld full">
@@ -664,7 +674,7 @@ function renderActivities() {
   document.getElementById('volCard').hidden = !vol;
   document.getElementById('planCard').hidden = vol;
   document.getElementById('mDetTitle').textContent = 'Voluntary session log';
-  document.getElementById('detCard').hidden = !vol;   // scheduled sessions are shown by expanding a branch in Plan vs actual
+  document.getElementById('detCard').hidden = true;   // sessions are shown by expanding a branch in the table above
   if (M.pick && (!vol || !M.rows.some(r => !isSched(r) && pickMatch(r)))) M.pick = null;
   MATCH = matchAll();
   if (vol) drawVolSummary(); else drawPlan();
@@ -688,8 +698,10 @@ document.querySelector('.tabs').onkeydown = e => {
 let VOL_T = [];
 let VOL_COL = new Map();   // voluntary session → its column (e.g. "Client Meet 2")
 function volType(r) {
-  if (!VOL_T.length) return typeOf(r);
   const sn = normT(r.type);
+  const ex = EXTRA_VOL.find(x => normT(x) === sn);
+  if (ex) return ex;
+  if (!VOL_T.length) return typeOf(r);
   let best = null, bs = 0;
   VOL_T.forEach(v => { const sc = typeScore(sn, v.n); if (sc > bs) { bs = sc; best = v; } });
   if (best) return best.activity;
@@ -711,117 +723,95 @@ function periodMonths() {
   return out;
 }
 
-const VOL_OPEN = new Set();
+const VOL_OPEN = new Set();                 // clusters expanded in the voluntary table
+const VOL_BOPEN = new Set();                // branches expanded to show their sessions
 const VOL_SORT = { k: 'name', dir: 1 };
+/* Voluntary: cluster → branch → session log. Cells show sessions held; no expected counts. */
 function drawVolSummary() {
   const rows = M.rows.filter(r => !isSched(r)), isC = sumDim() === 'cluster';
   const bc = branchCluster();
   const names = new Set(scopeBranches());
   rows.forEach(r => { if (r.branch) names.add(r.branch); });
   const clusterOf = b => bc[b] || (rows.find(r => r.branch === b) || {}).cluster || '—';
-  const months = periodMonths(), nm = months.length;
   document.getElementById('volTitle').textContent = 'Voluntary sessions';
-  document.getElementById('volPeriod').textContent = periodText() ||
-    (nm ? (nm === 1 ? monthLabel(months[0]) : monthLabel(months[0]) + ' – ' + monthLabel(months[nm - 1])) : '');
+  document.getElementById('volPeriod').textContent = periodText();
 
-  const COLS = [];
-  VOL_T.forEach(v => {
-    const f = v.freq && v.freq > 1 ? Math.round(v.freq) : 0;
-    if (f) for (let k = 1; k <= f; k++) COLS.push({ key: v.activity + ' ' + k, act: v.activity, slot: k, slots: f, tg: nm });
-    else COLS.push({ key: v.activity, act: v.activity, slot: 1, slots: 1, tg: v.freq ? v.freq * nm : null, perM: v.freq });
-  });
-  [...new Set(rows.map(volType))].filter(t => !COLS.some(c => c.act === t)).sort()
-    .forEach(t => COLS.push({ key: t, act: t, slot: 1, slots: 1, tg: null }));
-  const types = COLS.map(c => c.key);
-  const colOf = k => COLS.find(c => c.key === k);
-  const target = k => colOf(k).tg;
-
+  /* columns: listed voluntary activities in sheet order, then anything else found */
+  const types = typeList();
+  [...new Set(rows.map(volType))].filter(t => !types.includes(t)).sort().forEach(t => types.push(t));
   VOL_COL = new Map();
   const B = {};
-  names.forEach(b => { B[b] = { name: b, c: {}, d: {}, m: {} }; });
-  const grp = {};
-  rows.forEach(r => { const k = r.branch + '|' + volType(r) + '|' + monthKey(r); (grp[k] = grp[k] || []).push(r); });
-  Object.values(grp).forEach(list => {
-    list.sort((a, b) => (a.date || '').localeCompare(b.date || ''));
-    list.forEach((r, i) => {
-      const act = volType(r), cs = COLS.filter(c => c.act === act);
-      const col = cs.length > 1 ? cs[Math.min(i, cs.length - 1)] : cs[0];
-      VOL_COL.set(r, col.key);
-      const x = B[r.branch]; if (!x) return;
-      x.c[col.key] = (x.c[col.key] || 0) + 1;
-      (x.d[col.key] = x.d[col.key] || []).push(r);
-      const mm = x.m[col.key] || (x.m[col.key] = {}), mk = monthKey(r);
-      mm[mk] = (mm[mk] || 0) + 1;
-    });
-  });
-  Object.values(B).forEach(x => {
-    x.v = {};
-    COLS.forEach(c => {
-      const per = c.slots > 1 ? 1 : (c.perM || 0), mm = x.m[c.key] || {};
-      x.v[c.key] = c.tg ? Object.values(mm).reduce((t, n) => t + Math.min(n, per), 0) : (x.c[c.key] || 0);
-    });
+  names.forEach(b => { B[b] = { c: {}, n: 0, a: 0 }; });
+  rows.forEach(r => {
+    const t = volType(r); VOL_COL.set(r, t);
+    const x = B[r.branch]; if (!x) return;
+    x.c[t] = (x.c[t] || 0) + 1; x.n++; x.a += r.attendees || 0;
   });
 
-  const sorter = (a, b, ka, kb) => VOL_SORT.k === 'name' ? a.localeCompare(b) * VOL_SORT.dir
-    : (ka === null) - (kb === null) || (ka - kb) * VOL_SORT.dir || a.localeCompare(b);
+  const sorter = (a, b) => a.localeCompare(b) * VOL_SORT.dir;
   const sortTh = (k, label, cls) => {
     const on = VOL_SORT.k === k;
     return '<th data-vs="' + k + '" tabindex="0" class="' + (cls || '') + (on ? ' sorted' : '') + '" style="cursor:pointer"' +
       (on ? ' aria-sort="' + (VOL_SORT.dir > 0 ? 'ascending' : 'descending') + '"' : '') + '>' + label +
       ' <span class="arr">' + (on ? (VOL_SORT.dir > 0 ? '▲' : '▼') : '') + '</span></th>';
   };
-  const on = (dim, name, t) => M.pick && M.pick.dim === dim && M.pick.val === name && M.pick.type === t;
-  const clickAttr = (dim, val, t) => ' c' + (on(dim, val, t) ? ' on' : '') + '" data-d="' + dim + '" data-n="' + esc(val) + '" data-t="' + esc(t) + '" tabindex="0';
-
-  const dates = list => list ? list.map(r => r.date ? shortDate(r.date) : esc(r.dateText || '?')).join(', ') : '';
-  const branchRow = (b, child) => {
-    return '<tr' + (child ? ' class="child"' : '') + '><td class="l rowname' + (on('branch', b, null) ? ' on' : '') +
-      '" data-d="branch" data-n="' + esc(b) + '" tabindex="0">' + esc(b) + '</td>' +
-      types.map(t => {
-        const v = B[b].v[t] || 0, n = B[b].c[t] || 0, tg = target(t), ds = dates(B[b].d[t]);
-        const click = n ? clickAttr('branch', b, t) : '';
-        const body = n ? ds : '—';
-        if (tg) return '<td class="ps ' + (v >= tg ? 'ps-ontime' : 'ps-late') + click + '" title="' + n + ' held, ' + tg + ' expected">' + body + '</td>';
-        return n ? '<td class="ps' + click + '" title="' + n + ' held">' + body + '</td>' : '<td class="ps zero">—</td>';
-      }).join('') + '</tr>';
+  const NC = types.length + 3;
+  const sessRows = b => {
+    const rs = rows.filter(r => r.branch === b).sort((x, y) => (x.date || '').localeCompare(y.date || ''));
+    let t = '<table class="mini"><thead><tr><th class="l">Date</th><th class="l">Activity</th><th>Attended</th>' +
+      '<th>Attendance sheet</th><th>Picture</th><th class="l">Agenda</th></tr></thead><tbody>';
+    if (!rs.length) t += '<tr><td class="msg" colspan="6">No voluntary sessions logged for ' + esc(b) + ' in this period.</td></tr>';
+    rs.forEach(r => {
+      t += '<tr><td class="l nw">' + fmtDate(r) + '</td><td class="l">' + esc(typeOf(r)) + '</td>' + numCell(r.attendees) +
+        statusCell(r.sheet, r.sheetUrl) + statusCell(r.pic, r.picUrl) +
+        '<td class="agenda" title="' + esc(r.agenda) + '">' + esc(r.agenda || '—') + '</td></tr>';
+    });
+    return '<tr class="det"><td colspan="' + NC + '">' + t + '</tbody></table></td></tr>';
   };
-  const groupRow = (label, bs, cls, attrs, dim, val) => {
+  const branchRow = (b, child) => {
+    const x = B[b], open = VOL_BOPEN.has(b);
+    return '<tr class="brow' + (child ? ' child' : '') + '"><td class="l bt" data-b="' + esc(b) + '" tabindex="0" aria-expanded="' + open + '">' +
+      '<span class="tog">' + (open ? '▼' : '▶') + '</span>' + esc(b) + '</td>' +
+      types.map(t => x.c[t] ? '<td class="ps vn">' + x.c[t] + '</td>' : '<td class="ps zero">—</td>').join('') +
+      '<td class="vt">' + (x.n || '<span class="na">—</span>') + '</td><td class="vt">' + (x.a ? fmtInt(x.a) : '<span class="na">—</span>') + '</td></tr>' +
+      (open ? sessRows(b) : '');
+  };
+  /* group row: branches that held each activity (x/y) */
+  const groupRow = (label, bs, cls, attrs) => {
+    const n = bs.reduce((t, b) => t + B[b].n, 0), a = bs.reduce((t, b) => t + B[b].a, 0);
     return '<tr class="' + cls + '"' + (attrs || '') + '><td class="l">' + label + '</td>' +
       types.map(t => {
-        const tg = target(t), d = bs.filter(b => tg ? (B[b].v[t] || 0) >= tg : B[b].c[t]).length;
-        const click = dim && bs.some(b => B[b].c[t]) ? clickAttr(dim, val, t) : '';
-        return '<td class="ps ' + (tg ? (d === bs.length ? 'ps-ontime' : 'ps-late') : '') + click + '" title="' + d + ' of ' + bs.length + ' branches ' +
-          (tg ? 'reached the expected count' : 'held it') + '">' + d + '/' + bs.length + '</td>';
-      }).join('') + '</tr>';
+        const d = bs.filter(b => B[b].c[t]).length, s = bs.reduce((tt, b) => tt + (B[b].c[t] || 0), 0);
+        return d ? '<td class="ps vn" title="' + d + ' of ' + bs.length + ' branches held it, ' + s + ' session' + (s === 1 ? '' : 's') + '">' + d + '/' + bs.length + '</td>'
+                 : '<td class="ps zero">0/' + bs.length + '</td>';
+      }).join('') + '<td class="vt">' + (n || '<span class="na">—</span>') + '</td><td class="vt">' + (a ? fmtInt(a) : '<span class="na">—</span>') + '</td></tr>';
   };
 
   let h = '<thead><tr>' + sortTh('name', isC ? 'Cluster / branch' : 'Branch', 'l') +
-    COLS.map(c => '<th class="pc">' + esc(c.key) + '<span class="sub">' +
-      (c.tg ? 'expected ' + c.tg + (nm > 1 ? ' (' + (c.slots > 1 ? 1 : c.perM) + '/month)' : '') : '') + '</span></th>').join('') +
-    '</tr></thead><tbody>';
+    types.map(t => '<th class="pc">' + esc(t) + '</th>').join('') + '<th>Sessions</th><th>Attended</th></tr></thead><tbody>';
   const tools = document.getElementById('volTools');
   tools.innerHTML = '';
   if (!names.size) {
-    document.getElementById('volSum').innerHTML = h + '<tr><td class="msg" colspan="' + (types.length + 1) + '">No branches for this selection.</td></tr></tbody>';
+    document.getElementById('volSum').innerHTML = h + '<tr><td class="msg" colspan="' + NC + '">No branches for this selection.</td></tr></tbody>';
     return;
   }
-  const bSort = bs => bs.slice().sort((a, b) => sorter(a, b, 0, 0));
+  const bSort = bs => bs.slice().sort(sorter);
 
   if (isC) {
     const g = {};
     names.forEach(b => { const c = clusterOf(b); (g[c] = g[c] || []).push(b); });
-    Object.keys(g).sort((a, b) => sorter(a, b, 0, 0)).forEach(c => {
+    Object.keys(g).sort(sorter).forEach(c => {
       const bs = g[c], open = VOL_OPEN.has(c);
       h += groupRow('<span class="tog">' + (open ? '▼' : '▶') + '</span>' + esc(c) +
         '<span class="sub">' + bs.length + ' branch' + (bs.length === 1 ? '' : 'es') + '</span>', bs, 'grp',
-        ' data-c="' + esc(c) + '" tabindex="0" aria-expanded="' + open + '"', 'cluster', c);
+        ' data-c="' + esc(c) + '" tabindex="0" aria-expanded="' + open + '"');
       if (open) bSort(bs).forEach(b => { h += branchRow(b, true); });
     });
     if (Object.keys(g).length > 1) h += groupRow('All clusters', [...names], 'tot');
     tools.innerHTML = '<button type="button" class="linkbtn inl" data-a="open">Expand all</button>' +
                       '<button type="button" class="linkbtn inl" data-a="close">Collapse all</button>';
     tools.querySelectorAll('button').forEach(btn => btn.onclick = () => {
-      if (btn.dataset.a === 'open') Object.keys(g).forEach(c => VOL_OPEN.add(c)); else VOL_OPEN.clear();
+      if (btn.dataset.a === 'open') Object.keys(g).forEach(c => VOL_OPEN.add(c)); else { VOL_OPEN.clear(); VOL_BOPEN.clear(); }
       drawVolSummary();
     });
   } else {
@@ -831,27 +821,19 @@ function drawVolSummary() {
   const el = document.getElementById('volSum');
   el.innerHTML = h + '</tbody>';
   el.querySelectorAll('th[data-vs]').forEach(th => {
-    const go = () => { const k = th.dataset.vs; if (VOL_SORT.k === k) VOL_SORT.dir *= -1; else { VOL_SORT.k = k; VOL_SORT.dir = 1; } drawVolSummary(); };
+    const go = () => { VOL_SORT.dir *= -1; drawVolSummary(); };
     th.onclick = go;
     th.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } };
   });
-  el.querySelectorAll('tr.grp').forEach(tr => {
-    const go = e => {
-      if (e.target.closest('td.c')) return;
-      const c = tr.dataset.c; VOL_OPEN.has(c) ? VOL_OPEN.delete(c) : VOL_OPEN.add(c); drawVolSummary();
-    };
-    tr.onclick = go;
-    tr.onkeydown = e => { if ((e.key === 'Enter' || e.key === ' ') && e.target === tr) { e.preventDefault(); go(e); } };
-  });
-  el.querySelectorAll('td[data-n]').forEach(td => {
-    const go = e => {
-      e.stopPropagation();
-      const p = { dim: td.dataset.d, val: td.dataset.n, type: td.dataset.t || null };
-      M.pick = (M.pick && M.pick.dim === p.dim && M.pick.val === p.val && M.pick.type === p.type) ? null : p;
-      drawVolSummary(); drawActTable();
-    };
+  el.querySelectorAll('td.bt').forEach(td => {
+    const go = e => { e.stopPropagation(); const b = td.dataset.b; VOL_BOPEN.has(b) ? VOL_BOPEN.delete(b) : VOL_BOPEN.add(b); drawVolSummary(); };
     td.onclick = go;
     td.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(e); } };
+  });
+  el.querySelectorAll('tr.grp').forEach(tr => {
+    const go = () => { const c = tr.dataset.c; VOL_OPEN.has(c) ? VOL_OPEN.delete(c) : VOL_OPEN.add(c); drawVolSummary(); };
+    tr.onclick = go;
+    tr.onkeydown = e => { if ((e.key === 'Enter' || e.key === ' ') && e.target === tr) { e.preventDefault(); go(); } };
   });
 }
 
@@ -1027,7 +1009,7 @@ const PLAN_BOPEN = new Set();   // branches expanded to show their sessions
 const PLAN_SORT = { k: 'comp', dir: 1 };
 const compTd = p => {
   if (p === null) return '<td class="na">—</td>';
-  const c = attCls(p), col = c === 'hi' ? '#0f6b5c' : c === 'mid' ? '#a06d0c' : '#b3402f';
+  const c = attCls(p), col = c === 'hi' ? '#6f9d90' : c === 'mid' ? '#c4a265' : '#c88a7c';
   return '<td class="comp"><span class="cbar"><i style="width:' + Math.round(p) + '%;background:' + col + '"></i></span>' +
          '<span class="att ' + c + '">' + Math.round(p) + '%</span></td>';
 };
@@ -1178,7 +1160,14 @@ function fillBranches() {
     Object.keys(g).sort().map(c => '<optgroup label="' + esc(c) + '">' +
       g[c].sort().map(b => '<option' + (b === cur ? ' selected' : '') + '>' + esc(b) + '</option>').join('') + '</optgroup>').join('');
 }
-const typeList = () => UP.kind === 'vol' ? VOL_T.map(v => v.activity) : [...new Set((PLAN || []).map(p => p.activity))];
+/* Voluntary activities from the Activity sheet, plus Launchpad training */
+const EXTRA_VOL = ['Launchpad training'];
+const isMisc = t => /^misc/i.test(String(t || '').trim());
+const typeList = () => {
+  const l = VOL_T.map(v => v.activity);
+  EXTRA_VOL.forEach(x => { if (!l.some(t => normT(t) === normT(x))) { const m = l.findIndex(isMisc); m >= 0 ? l.splice(m, 0, x) : l.push(x); } });
+  return l;
+};
 function fillTypes() {
   const sel = $('fType'), cur = sel.value, list = typeList();
   sel.innerHTML = '<option value="">' + (list.length ? 'Choose session type' : 'No session types in the Activity sheet') + '</option>' +
@@ -1194,7 +1183,6 @@ function typeHint() {
   const same = r => r.branch === b && (UP.kind === 'vol' ? !isSched(r) && volType(r) === t : isSched(r) && typeScore(normT(r.type), nt) > 0);
   const n = ACT.filter(r => same(r) && monthKey(r) === mk).length;
   let s = (n ? n + ' already logged' : 'None logged yet') + ' for ' + b + ' in ' + monthLabel(mk);
-  if (UP.kind === 'vol') { const v = VOL_T.find(x => x.activity === t); if (v && v.freq) s += ', expected ' + v.freq + '/month'; }
   if (ACT.some(r => same(r) && r.date === d)) { s += '. One is already logged on this date.'; h.className = 'hintsm warn'; }
   h.textContent = s + (s.endsWith('.') ? '' : '.');
 }
@@ -1223,7 +1211,8 @@ document.querySelectorAll('#logKind button').forEach(b => b.onclick = () => {
   fillTypes();
 });
 ['fDate', 'fBr', 'fType'].forEach(id => $(id).addEventListener('change', typeHint));
-['fDate', 'fBr', 'fType', 'fTot', 'fAgenda'].forEach(id => $(id).addEventListener('input', () => $(id).classList.remove('bad')));
+$('fType').addEventListener('change', () => { const m = isMisc($('fType').value); $('miscFld').hidden = !m; if (m) $('fMisc').focus(); });
+['fDate', 'fBr', 'fType', 'fMisc', 'fTot', 'fAgenda'].forEach(id => $(id).addEventListener('input', () => $(id).classList.remove('bad')));
 
 /* ---------- Files ---------- */
 function compressImage(file, maxPx, q) {
@@ -1309,7 +1298,7 @@ const toB64 = blob => new Promise((res, rej) => {
 /* ---------- Validate + save ---------- */
 function readForm() {
   const v = id => $(id).value.trim();
-  return { kind: UP.kind, date: v('fDate'), branch: v('fBr'), type: v('fType'),
+  return { kind: 'vol', date: v('fDate'), branch: v('fBr'), type: v('fType'), misc: isMisc(v('fType')) ? v('fMisc') : '',
            total: v('fTot'), agenda: v('fAgenda') };
 }
 function checkForm(f) {
@@ -1320,6 +1309,7 @@ function checkForm(f) {
   if ($('fDate').min && f.date < $('fDate').min) return bad('fDate', 'Sessions older than ' + lim('back') + ' days must be logged by an admin.');
   if (!f.branch) return bad('fBr', 'Choose the branch.');
   if (!f.type) return bad('fType', 'Choose the session type.');
+  if (isMisc(f.type) && f.misc.length < 3) return bad('fMisc', 'Name the activity (at least 3 characters).');
   if (!(n(f.total) >= 1)) return bad('fTot', 'Enter how many attended (at least 1).');
   if (f.agenda.length < 5) return bad('fAgenda', 'Add a short agenda.');
   if ([...UP.att, ...UP.pic].some(x => !x.blob)) return 'Wait for the files to finish processing.';
@@ -1330,13 +1320,13 @@ function checkForm(f) {
 function setBusy(b) {
   UP.busy = b;
   ['logSave', 'logCancel', 'logX'].forEach(id => { $(id).disabled = b; });
-  ['fDate', 'fBr', 'fType', 'fTot', 'fAgenda'].forEach(id => { $(id).disabled = b; });
+  ['fDate', 'fBr', 'fType', 'fMisc', 'fTot', 'fAgenda'].forEach(id => { $(id).disabled = b; });
   ['attDrop', 'picDrop'].forEach(id => $(id).setAttribute('aria-disabled', b));
   $('logSave').textContent = b ? 'Saving…' : 'Save session';
   drawFiles('att'); drawFiles('pic');
 }
 function resetLog() {
-  ['fTot', 'fAgenda'].forEach(id => { $(id).value = ''; });
+  ['fTot', 'fAgenda', 'fMisc'].forEach(id => { $(id).value = ''; }); $('miscFld').hidden = true;
   $('fDate').value = isoLocal(new Date()); $('fType').value = '';
   [...UP.att, ...UP.pic].forEach(it => { if (it.thumb) URL.revokeObjectURL(it.thumb); });
   UP.att = []; UP.pic = []; drawFiles('att'); drawFiles('pic'); note('');
