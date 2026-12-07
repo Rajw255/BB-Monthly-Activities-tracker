@@ -158,8 +158,13 @@
   td.comp { font-weight:600; white-space:nowrap; }
   .cbar { display:inline-block; width:56px; height:6px; background:var(--line2); border-radius:3px; vertical-align:middle; margin-right:6px; overflow:hidden; }
   .cbar i { display:block; height:100%; }
-  table.plan tr.child td { background:#fbfcfc; }
-  table.plan tr.child td.l { padding-left:28px; }
+  /* branches under an open cluster: one tinted band with a left accent, so they read as that cluster's group */
+  table.plan tr.grp[aria-expanded="true"] > td { background:#eaf0ee; border-bottom-color:#d5e0dc; }
+  table.plan tr.grp[aria-expanded="true"] > td.l:first-child { box-shadow:inset 3px 0 0 #8fb0a6; }
+  table.plan tr.child > td, table.plan tr.child > td.ps-ontime, table.plan tr.child > td.ps-missed, table.plan tr.child > td.ps-late { background:#f4f8f6; border-bottom-color:#e2ebe7; }
+  table.plan tr.child:hover > td { background:#edf3f1; }
+  table.plan tr.child > td.l:first-child { padding-left:28px; box-shadow:inset 3px 0 0 #8fb0a6; }
+  table.plan tr.det.cd > td { box-shadow:inset 3px 0 0 #8fb0a6; padding-left:44px; }
   table.plan tr.child td.ps, #volSum td.ps { white-space:normal; }
   table.plan tr.tot td { font-weight:600; background:#f8faf9; border-top:1px solid var(--line); }
   table.plan tr.grp td.l { font-weight:600; cursor:pointer; }
@@ -281,7 +286,7 @@
     <div class="side-foot">
       <div class="who"><b id="meName"></b></div>
       <div class="row"><span class="badge" id="conn">Connecting…</span><button type="button" class="linkbtn" id="signOut">Sign out</button></div>
-      <div class="ver" style="margin:0;text-align:left">Version 5.10</div>
+      <div class="ver" style="margin:0;text-align:left">Version 5.11</div>
     </div>
   </aside>
   <div class="scrim" id="scrim"></div>
@@ -772,7 +777,7 @@ function drawVolSummary() {
       ' <span class="arr">' + (on ? (VOL_SORT.dir > 0 ? '▲' : '▼') : '') + '</span></th>';
   };
   const NC = types.length + 3;
-  const sessRows = b => {
+  const sessRows = (b, child) => {
     const rs = rows.filter(r => r.branch === b).sort((x, y) => (x.date || '').localeCompare(y.date || ''));
     let t = '<table class="mini"><thead><tr><th class="l">Date</th><th class="l">Activity</th><th>Attended</th>' +
       '<th>Attendance sheet</th><th>Picture</th><th class="l">Agenda</th></tr></thead><tbody>';
@@ -782,7 +787,7 @@ function drawVolSummary() {
         statusCell(r.sheet, r.sheetUrl) + statusCell(r.pic, r.picUrl) +
         '<td class="agenda" title="' + esc(r.agenda) + '">' + esc(r.agenda || '—') + '</td></tr>';
     });
-    return '<tr class="det"><td colspan="' + NC + '">' + t + '</tbody></table></td></tr>';
+    return '<tr class="det' + (child ? ' cd' : '') + '"><td colspan="' + NC + '">' + t + '</tbody></table></td></tr>';
   };
   const branchRow = (b, child) => {
     const x = B[b], open = VOL_BOPEN.has(b);
@@ -790,7 +795,7 @@ function drawVolSummary() {
       '<span class="tog">' + (open ? '▼' : '▶') + '</span>' + esc(b) + '</td>' +
       types.map(t => x.c[t] ? '<td class="ps vn">' + x.c[t] + '</td>' : '<td class="ps zero">—</td>').join('') +
       '<td class="vt">' + (x.n || '<span class="na">—</span>') + '</td><td class="vt">' + (x.a ? fmtInt(x.a) : '<span class="na">—</span>') + '</td></tr>' +
-      (open ? sessRows(b) : '');
+      (open ? sessRows(b, child) : '');
   };
   /* group row: branches that held each activity (x/y) */
   const groupRow = (label, bs, cls, attrs) => {
@@ -1060,10 +1065,10 @@ function drawPlan() {
     const open = PLAN_BOPEN.has(b);
     return '<tr class="brow' + (child ? ' child' : '') + '"><td class="l bt" data-b="' + esc(b) + '" tabindex="0" aria-expanded="' + open + '">' +
       '<span class="tog">' + (open ? '▼' : '▶') + '</span>' + esc(b) + '</td>' + tds +
-      '<td>' + st.done + '/' + st.due + '</td>' + compTd(st.comp) + '</tr>' + (open ? sessRows(b) : '');
+      '<td>' + st.done + '/' + st.due + '</td>' + compTd(st.comp) + '</tr>' + (open ? sessRows(b, child) : '');
   };
   /* the branch's scheduled sessions in this period, in the same format as the session details table */
-  const sessRows = b => {
+  const sessRows = (b, child) => {
     const rs = M.rows.filter(r => isSched(r) && r.branch === b).sort((x, y) => (x.date || '').localeCompare(y.date || ''));   // oldest first, like the plan columns
     let t = '<table class="mini"><thead><tr><th class="l">Date</th><th class="l">Session type</th>' +
       '<th title="Intended partners attended">Intended</th><th title="To be invited">Invited</th><th title="Total attended">Attended</th><th title="Intended partners attended ÷ to be invited">Intended %</th>' +
@@ -1077,7 +1082,7 @@ function drawPlan() {
         statusCell(r.sheet, r.sheetUrl) + statusCell(r.pic, r.picUrl) +
         '<td class="agenda" title="' + esc(r.agenda) + '">' + esc(r.agenda || '—') + '</td></tr>';
     });
-    return '<tr class="det"><td colspan="' + (items.length + 3) + '">' + t + '</tbody></table></td></tr>';
+    return '<tr class="det' + (child ? ' cd' : '') + '"><td colspan="' + (items.length + 3) + '">' + t + '</tbody></table></td></tr>';
   };
   const groupRow = (label, bs, cls, extra) => {
     const st = statsOf([].concat(...bs.map(cellsOf)));
