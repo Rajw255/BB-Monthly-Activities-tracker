@@ -164,6 +164,12 @@
   table.plan tr.child > td, table.plan tr.child > td.ps-ontime, table.plan tr.child > td.ps-missed, table.plan tr.child > td.ps-late { background:#f4f8f6; border-bottom-color:#e2ebe7; }
   table.plan tr.child:hover > td { background:#edf3f1; }
   table.plan tr.child > td.l:first-child { padding-left:28px; box-shadow:inset 3px 0 0 #8fb0a6; }
+  /* compact branch rows inside an open cluster (both tabs) */
+  #pM table.plan tr.child > td { padding:2px 8px; font-size:12px; line-height:1.35; vertical-align:middle; }
+  #pM table.plan tr.child > td.l:first-child { padding-left:28px; }
+  #pM table.plan tr.child .tog { font-size:9px; }
+  #pM td.comp { white-space:nowrap; }
+  #pM table.plan tr.child .cbar { width:40px; height:5px; }
   table.plan tr.det.cd > td { box-shadow:inset 3px 0 0 #8fb0a6; padding-left:44px; }
   table.plan tr.child td.ps, #volSum td.ps { white-space:normal; }
   table.plan tr.tot td { font-weight:600; background:#f8faf9; border-top:1px solid var(--line); }
@@ -286,7 +292,7 @@
     <div class="side-foot">
       <div class="who"><b id="meName"></b></div>
       <div class="row"><span class="badge" id="conn">Connecting…</span><button type="button" class="linkbtn" id="signOut">Sign out</button></div>
-      <div class="ver" style="margin:0;text-align:left">Version 5.11</div>
+      <div class="ver" style="margin:0;text-align:left">Version 5.12</div>
     </div>
   </aside>
   <div class="scrim" id="scrim"></div>
