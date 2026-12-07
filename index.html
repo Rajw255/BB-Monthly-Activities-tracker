@@ -281,7 +281,7 @@
     <div class="side-foot">
       <div class="who"><b id="meName"></b></div>
       <div class="row"><span class="badge" id="conn">Connecting…</span><button type="button" class="linkbtn" id="signOut">Sign out</button></div>
-      <div class="ver" style="margin:0;text-align:left">Version 5.9</div>
+      <div class="ver" style="margin:0;text-align:left">Version 5.10</div>
     </div>
   </aside>
   <div class="scrim" id="scrim"></div>
@@ -602,9 +602,25 @@ async function loadAll() {
 function setPlan(data) {
   data = Array.isArray(data) ? { plan: data, vol: [] } : (data || { plan: [], vol: [] });
   VOL_T = (data.vol || []).map(v => ({ activity: v.activity, freq: v.freq, n: normT(v.activity) }));
-  PLAN = (data.plan || []).filter(p => p.date && p.activity)
+  const rows = (data.plan || []).filter(p => p.date && p.activity)
     .map(p => Object.assign(p, { n: normT(p.activity) }))
     .sort((a, b) => a.date.localeCompare(b.date));
+  /* Same activity on back-to-back dates (e.g. 3 and 4 Dec) is one planned session: one column, "3 & 4 Dec" */
+  PLAN = [];
+  rows.forEach(p => {
+    const prev = PLAN.slice().reverse().find(q => q.n === p.n);
+    if (prev && dnum(p.date) - dnum(prev.end) <= PLAN_JOIN_DAYS) { prev.end = p.date; prev.dates.push(p.date); }
+    else PLAN.push(Object.assign(p, { end: p.date, dates: [p.date] }));
+  });
+}
+const PLAN_JOIN_DAYS = 2;   // planned dates of the same activity this many days apart or less are joined
+/* "4 Nov", "3 & 4 Dec", "3, 4 & 5 Dec", "30 Nov & 1 Dec" */
+function planDates(p) {
+  const ds = p.dates || [p.date];
+  if (ds.length === 1) return shortDate(ds[0]);
+  const sameMon = ds.every(d => d.slice(0, 7) === ds[0].slice(0, 7));
+  const parts = ds.map((d, i) => sameMon && i < ds.length - 1 ? String(+d.slice(8, 10)) : shortDate(d));
+  return parts.slice(0, -1).join(', ') + ' & ' + parts[parts.length - 1];
 }
 document.getElementById('refreshBtn').onclick = loadAll;
 setInterval(() => {
@@ -967,11 +983,11 @@ function matchAll() {
     [[false, 2], [false, 1], [true, 2], [true, 1]].forEach(([late, want]) => {
       PLAN.forEach((p, i) => {
         if (res[i].sess) return;
-        const pd = dnum(p.date);
+        const pd = dnum(p.date), pe = dnum(p.end || p.date);   // a joined plan (3 & 4 Dec) runs from its first to its last date
         const next = PLAN.slice(i + 1).find(q => q.n === p.n);
-        const end = Math.min(next ? dnum(next.date) - RULE.EARLY_DAYS - 1 : Infinity, pd + RULE.LATE_MAX_DAYS);
-        const lo = late ? pd + RULE.ON_TIME_DAYS + 1 : pd - RULE.EARLY_DAYS;
-        const hi = late ? end : Math.min(end, pd + RULE.ON_TIME_DAYS);
+        const end = Math.min(next ? dnum(next.date) - RULE.EARLY_DAYS - 1 : Infinity, pe + RULE.LATE_MAX_DAYS);
+        const lo = late ? pe + RULE.ON_TIME_DAYS + 1 : pd - RULE.EARLY_DAYS;
+        const hi = late ? end : Math.min(end, pe + RULE.ON_TIME_DAYS);
         let best = null;
         sessions.forEach(s => {
           if (used.has(s) || typeScore(normT(s.type), p.n) !== want) return;
@@ -1075,7 +1091,7 @@ function drawPlan() {
   };
 
   let h = '<thead><tr>' + sortTh('name', isC ? 'Cluster / branch' : 'Branch', 'l') +
-    items.map(p => '<th class="pc">' + esc(p.activity) + '<span class="sub">' + shortDate(p.date) + '</span></th>').join('') +
+    items.map(p => '<th class="pc">' + esc(p.activity) + '<span class="sub">' + planDates(p) + '</span></th>').join('') +
     '<th>Done<span class="sub">of planned</span></th>' + sortTh('comp', 'Compliance') + '</tr></thead><tbody>';
   if (!branches.length) {
     tbl.innerHTML = h + '<tr><td class="msg" colspan="' + (items.length + 3) + '">No branches for this selection.</td></tr></tbody>';
