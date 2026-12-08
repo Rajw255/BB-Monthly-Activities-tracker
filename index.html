@@ -292,7 +292,7 @@
     <div class="side-foot">
       <div class="who"><b id="meName"></b></div>
       <div class="row"><span class="badge" id="conn">Connecting…</span><button type="button" class="linkbtn" id="signOut">Sign out</button></div>
-      <div class="ver" style="margin:0;text-align:left">Version 5.13</div>
+      <div class="ver" style="margin:0;text-align:left">Version 5.14</div>
     </div>
   </aside>
   <div class="scrim" id="scrim"></div>
@@ -534,9 +534,44 @@ function showGate(msg) {
   if (!CONFIG.LOGIN_URL || /PASTE/.test(CONFIG.LOGIN_URL)) { btn.removeAttribute('href'); $('gateMsg').textContent = 'LOGIN_URL is not set in config.js.'; }
   else btn.href = CONFIG.LOGIN_URL + (CONFIG.LOGIN_URL.includes('?') ? '&' : '?') + 'app=' + encodeURIComponent(appUrl());
 }
+/* Sign-in opens in a pop-up; the pop-up sends the pass back here and closes, so there is no "Continue" click.
+   If pop-ups are blocked, the same tab goes to sign-in as before. */
+let LOGIN_WIN = null;
+const GOOGLE_ORIGIN = /^https:\/\/([a-z0-9-]+\.)*(googleusercontent\.com|google\.com)$/;
+function signedIn(t) {
+  if (!setPass(t)) return false;
+  if (!document.getElementById('main').hidden) return true;
+  document.getElementById('gate').hidden = true; document.getElementById('main').hidden = false;
+  loadAll();
+  return true;
+}
+document.getElementById('signInBtn').addEventListener('click', e => {
+  const href = document.getElementById('signInBtn').getAttribute('href');
+  if (!href || href === '#') return;
+  const w = window.open(href, 'bblogin', 'popup,width=520,height=640');
+  if (!w) return;
+  LOGIN_WIN = w;                       // pop-up blocked: let the link open in this tab
+  e.preventDefault();
+  document.getElementById('gateMsg').textContent = 'Finish signing in in the pop-up window.';
+  document.getElementById('gateMsg').className = '';
+});
+window.addEventListener('message', e => {
+  if (!GOOGLE_ORIGIN.test(e.origin) || !e.data || e.data.type !== 'bb-pass') return;
+  if (signedIn(String(e.data.token || ''))) {
+    try { e.source.postMessage({ type: 'bb-ok' }, e.origin); } catch (x) {}
+    try { if (LOGIN_WIN) LOGIN_WIN.close(); } catch (x) {}
+    LOGIN_WIN = null;
+  }
+});
+/* Fallback: if the pop-up ended up opening the app itself, it saves the pass; pick it up here */
+window.addEventListener('storage', e => { if (e.key === 'bb_pass' && e.newValue && document.getElementById('main').hidden) signedIn(e.newValue); });
 function startApp() {
   const m = location.hash.match(/[#&]t=([^&]+)/);
-  if (m) { setPass(decodeURIComponent(m[1])); history.replaceState(null, '', location.pathname + location.search); }
+  if (m) {
+    setPass(decodeURIComponent(m[1])); history.replaceState(null, '', location.pathname + location.search);
+    /* this is the sign-in pop-up that landed on the app: the main window picks up the pass, so close */
+    if (window.name === 'bblogin' && window.opener) { try { window.close(); } catch (e) {} }
+  }
   else { let t = ''; try { t = localStorage.getItem('bb_pass') || ''; } catch (e) {} if (t) setPass(t); }
   if (!PASS.token) { showGate(); return; }
   $('gate').hidden = true; $('main').hidden = false;
