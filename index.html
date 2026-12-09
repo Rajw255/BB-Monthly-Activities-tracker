@@ -294,7 +294,7 @@
     <div class="side-foot">
       <div class="who"><b id="meName"></b></div>
       <div class="row"><span class="badge" id="conn">Connecting…</span><button type="button" class="linkbtn" id="signOut">Sign out</button></div>
-      <div class="ver" style="margin:0;text-align:left">Version 5.19</div>
+      <div class="ver" style="margin:0;text-align:left">Version 5.20</div>
     </div>
   </aside>
   <div class="scrim" id="scrim"></div>
@@ -837,16 +837,19 @@ function drawVolSummary() {
       if (open) bSort(bs).forEach(b => { h += branchRow(b, true); });
     });
     if (Object.keys(g).length > 1) h += groupRow('All clusters', [...names], 'tot');
-    tools.innerHTML = '<button type="button" class="linkbtn inl" data-a="open">Expand all</button>' +
+    /* Expand in two steps: first every cluster (branches show), then every branch (sessions show) */
+    const allC = Object.keys(g), allB = [].concat(...allC.map(c => g[c]));
+    const clustersOpen = allC.every(c => VOL_OPEN.has(c)), branchesOpen = clustersOpen && allB.every(b => VOL_BOPEN.has(b));
+    tools.innerHTML = (branchesOpen ? '' : '<button type="button" class="linkbtn inl" data-a="open">' + (clustersOpen ? 'Expand sessions' : 'Expand branches') + '</button>') +
                       '<button type="button" class="linkbtn inl" data-a="close">Collapse all</button>';
     tools.querySelectorAll('button').forEach(btn => btn.onclick = () => {
-      if (btn.dataset.a === 'open') Object.keys(g).forEach(c => { VOL_OPEN.add(c); g[c].forEach(b => VOL_BOPEN.add(b)); });
+      if (btn.dataset.a === 'open') { if (!clustersOpen) allC.forEach(c => VOL_OPEN.add(c)); else allB.forEach(b => VOL_BOPEN.add(b)); }
       else { VOL_OPEN.clear(); VOL_BOPEN.clear(); }
       drawVolSummary();
     });
   } else {
     bSort([...names]).forEach(b => { h += branchRow(b, false); });
-    tools.innerHTML = '<button type="button" class="linkbtn inl" data-a="open">Expand all</button>' +
+    tools.innerHTML = ([...names].every(b => VOL_BOPEN.has(b)) ? '' : '<button type="button" class="linkbtn inl" data-a="open">Expand sessions</button>') +
                       '<button type="button" class="linkbtn inl" data-a="close">Collapse all</button>';
     tools.querySelectorAll('button').forEach(btn => btn.onclick = () => {
       if (btn.dataset.a === 'open') names.forEach(b => VOL_BOPEN.add(b)); else VOL_BOPEN.clear();
@@ -1131,16 +1134,19 @@ function drawPlan() {
       if (open) bs.slice().sort((a, b) => byComp(a, b, bStat[a].comp, bStat[b].comp)).forEach(b => { h += branchRow(b, true); });
     });
     if (cs.length > 1) h += groupRow('All clusters', branches, 'tot');
-    tools.innerHTML = '<button type="button" class="linkbtn inl" data-a="open">Expand all</button>' +
+    /* Expand in two steps: first every cluster (branches show), then every branch (sessions show) */
+    const allC = Object.keys(g), allB = [].concat(...allC.map(c => g[c]));
+    const clustersOpen = allC.every(c => PLAN_OPEN.has(c)), branchesOpen = clustersOpen && allB.every(b => PLAN_BOPEN.has(b));
+    tools.innerHTML = (branchesOpen ? '' : '<button type="button" class="linkbtn inl" data-a="open">' + (clustersOpen ? 'Expand sessions' : 'Expand branches') + '</button>') +
                       '<button type="button" class="linkbtn inl" data-a="close">Collapse all</button>';
     tools.querySelectorAll('button').forEach(btn => btn.onclick = () => {
-      if (btn.dataset.a === 'open') Object.keys(g).forEach(c => { PLAN_OPEN.add(c); g[c].forEach(b => PLAN_BOPEN.add(b)); });
+      if (btn.dataset.a === 'open') { if (!clustersOpen) allC.forEach(c => PLAN_OPEN.add(c)); else allB.forEach(b => PLAN_BOPEN.add(b)); }
       else { PLAN_OPEN.clear(); PLAN_BOPEN.clear(); }
       drawPlan();
     });
   } else {
     branches.slice().sort((a, b) => byComp(a, b, bStat[a].comp, bStat[b].comp)).forEach(b => { h += branchRow(b, false); });
-    tools.innerHTML = '<button type="button" class="linkbtn inl" data-a="open">Expand all</button>' +
+    tools.innerHTML = (branches.every(b => PLAN_BOPEN.has(b)) ? '' : '<button type="button" class="linkbtn inl" data-a="open">Expand sessions</button>') +
                       '<button type="button" class="linkbtn inl" data-a="close">Collapse all</button>';
     tools.querySelectorAll('button').forEach(btn => btn.onclick = () => {
       if (btn.dataset.a === 'open') branches.forEach(b => PLAN_BOPEN.add(b)); else PLAN_BOPEN.clear();
