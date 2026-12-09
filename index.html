@@ -163,7 +163,7 @@
   table.plan tr.grp[aria-expanded="true"] > td.l:first-child { box-shadow:inset 3px 0 0 #8fb0a6; }
   table.plan tr.child > td, table.plan tr.child > td.ps-ontime, table.plan tr.child > td.ps-missed, table.plan tr.child > td.ps-late { background:#ffffff; border-bottom-color:#edf1ef; }
   table.plan tr.child:hover > td { background:#f7f9f8; }
-  table.plan tr.child > td.l:first-child { padding-left:28px; box-shadow:inset 3px 0 0 #8fb0a6; }
+  table.plan tr.child > td.l:first-child { padding-left:28px; box-shadow:inset 3px 0 0 #7f9cc0; }
   /* compact branch rows inside an open cluster (both tabs) */
   #pM table.plan tr.child > td { padding:2px 8px; font-size:12px; line-height:1.35; vertical-align:middle; }
   #pM table.plan tr.child > td.l:first-child { padding-left:28px; }
@@ -238,6 +238,9 @@
   table.plan > thead > tr > th:first-child, table.plan > tbody > tr > td.l:first-child { min-width:150px; }
   table.plan tr.grp td.l .tog, table.plan td.bt .tog { margin-right:2px; }
   table.plan td.bt { cursor:pointer; }
+  /* a branch with its sessions open: bold name and a separating line above, so each branch's block is easy to spot */
+  #pM table.plan td.bt[aria-expanded="true"] { font-weight:600; color:var(--ink); }
+  #pM table.plan tr.brow:has(td.bt[aria-expanded="true"]) > td { border-top:1px solid #d5e0dc; }
   table.plan td.bt:hover { text-decoration:underline; }
   table.plan tr.det > td { padding:4px 10px 8px 30px; background:#eef2f7; text-align:left; border-bottom:1px solid #dde4ee; }
   table.plan tr.det:hover > td { background:#eef2f7; }
@@ -294,7 +297,7 @@
     <div class="side-foot">
       <div class="who"><b id="meName"></b></div>
       <div class="row"><span class="badge" id="conn">Connecting…</span><button type="button" class="linkbtn" id="signOut">Sign out</button></div>
-      <div class="ver" style="margin:0;text-align:left">Version 5.20</div>
+      <div class="ver" style="margin:0;text-align:left">Version 5.23</div>
     </div>
   </aside>
   <div class="scrim" id="scrim"></div>
