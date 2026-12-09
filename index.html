@@ -155,6 +155,8 @@
   td.comp .att.hi, td.comp .att.mid, td.comp .att.lo { font-weight:500; }
   td.comp .att.hi { color:#3f6f63; } td.comp .att.mid { color:#8a6d33; } td.comp .att.lo { color:#9b5547; }
   .tag:empty { display:none; }
+  .tags .tag:first-child { margin-left:10px; }
+  .tags .tag.k { color:var(--ink); }
   td.comp { font-weight:600; white-space:nowrap; }
   .cbar { display:inline-block; width:56px; height:6px; background:var(--line2); border-radius:3px; vertical-align:middle; margin-right:6px; overflow:hidden; }
   .cbar i { display:block; height:100%; }
@@ -297,7 +299,7 @@
     <div class="side-foot">
       <div class="who"><b id="meName"></b></div>
       <div class="row"><span class="badge" id="conn">Connecting…</span><button type="button" class="linkbtn" id="signOut">Sign out</button></div>
-      <div class="ver" style="margin:0;text-align:left">Version 1.2</div>
+      <div class="ver" style="margin:0;text-align:left">Version 1.3</div>
     </div>
   </aside>
   <div class="scrim" id="scrim"></div>
@@ -323,7 +325,7 @@
       <div class="msg err" id="mapWarn" hidden style="padding:0 2px 10px"></div>
       <div class="card" id="volCard" hidden>
         <div class="card-head">
-          <h2 class="card-title"><span id="volTitle">Voluntary sessions</span><span class="tag" id="volPeriod"></span></h2>
+          <h2 class="card-title"><span id="volTitle">Voluntary sessions</span><span class="tags" id="volPeriod"></span></h2>
           <div class="grow"></div>
           <span id="volTools"></span>
         </div>
@@ -331,7 +333,7 @@
       </div>
       <div class="card" id="planCard">
         <div class="card-head">
-          <h2 class="card-title">Plan vs actual<span class="tag" id="planPeriod"></span></h2>
+          <h2 class="card-title">Plan vs actual<span class="tags" id="planPeriod"></span></h2>
           <div class="grow"></div>
           <span id="planTools"></span>
         </div>
@@ -766,7 +768,7 @@ function drawVolSummary() {
   rows.forEach(r => { if (r.branch) names.add(r.branch); });
   const clusterOf = b => bc[b] || (rows.find(r => r.branch === b) || {}).cluster || '—';
   document.getElementById('volTitle').textContent = 'Voluntary sessions';
-  document.getElementById('volPeriod').textContent = periodText();
+  document.getElementById('volPeriod').innerHTML = filterTags();
 
   /* columns: listed voluntary activities in sheet order, then anything else found */
   const types = typeList();
@@ -879,6 +881,13 @@ function drawVolSummary() {
   });
 }
 
+/* Header tags showing the filters applied: cluster, branch, period */
+function filterTags() {
+  const tag = (t, k) => '<span class="tag' + (k ? ' k' : '') + '">' + esc(t) + '</span>';
+  const bc = branchCluster(), cl = fCluster.val || (fBranch.val ? bc[fBranch.val] : '');
+  return tag(cl ? cl + ' cluster' : 'All clusters', !!cl) + (fBranch.val ? tag(fBranch.val, true) : '') +
+         tag(periodText() || 'All periods', !!periodText());
+}
 function periodText() {
   return fMonth.val ? monthLabel(fMonth.val) : [fActQ.val, fActFy.val].filter(Boolean).join(' ');
 }
@@ -1058,7 +1067,7 @@ const compTd = p => {
 
 function drawPlan() {
   const tbl = document.getElementById('planTbl'), tools = document.getElementById('planTools');
-  document.getElementById('planPeriod').textContent = (fMonth.val || fActFy.val || fActQ.val) ? periodText() : '';
+  document.getElementById('planPeriod').innerHTML = filterTags();
   tools.innerHTML = '';
   if (PLAN_ERR) { tbl.innerHTML = '<tr><td class="msg err">' + esc(PLAN_ERR) + '</td></tr>'; return; }
   if (!PLAN) { tbl.innerHTML = '<tr><td class="msg">Loading the plan…</td></tr>'; return; }
